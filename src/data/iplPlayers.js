@@ -8,6 +8,10 @@ const groups = {
     'Manan Vohra', 'Karun Nair', 'Rahul Dravid', 'Herschelle Gibbs', 'Michael Hussey', 'David Miller', 'Lendl Simmons',
     'Shaun Marsh', 'Ross Taylor', 'Mahela Jayawardene', 'Hashim Amla', 'Virender Sehwag', 'Chris Lynn', 'Saurabh Tiwary', 'Manoj Tiwary', 'David Hussey', 'Rilee Rossouw',
     'Sachin Tendulkar', 'Cheteshwar Pujara', 'Sarfaraz Khan', 'Mandeep Singh', 'Swapnil Asnodkar', 'Abhinav Mukund', 'Gurkeerat Singh Mann', 'Vaibhav Sooryavanshi',
+    'S Badrinath', 'Unmukt Chand', 'Venugopal Rao', 'Bharat Chipli', 'Aakash Chopra', 'Ashok Menaria', 'Robin Bist',
+    'Biplab Samantray', 'Rohan Gavaskar', 'Faiz Fazal', 'Abhinav Manohar', 'Anirudha Srikkanth', 'Manpreet Juneja',
+    'Anmolpreet Singh', 'Priyam Garg', 'Hemang Badani', 'Abhishek Jhunjhunwala', 'Yogesh Nagar', 'Akshath Reddy',
+    'Dwaraka Ravi Teja', 'Ishank Jaggi', 'Rajesh Bishnoi', 'Niraj Patel', 'VVS Laxman',
   ],
   BOWL: [
     'Lasith Malinga', 'Jasprit Bumrah', 'Bhuvneshwar Kumar', 'Yuzvendra Chahal', 'Rashid Khan', 'Sunil Narine', 'Amit Mishra', 'Harbhajan Singh', 'Piyush Chawla', 'Ravichandran Ashwin',
@@ -18,6 +22,8 @@ const groups = {
     'Pravin Tambe', 'S Sreesanth', 'Murugan Ashwin', 'Varun Aaron', 'Jaydev Unadkat',
     'Brett Lee', 'Ashish Nehra', 'Praveen Kumar', 'Munaf Patel', 'Anil Kumble', 'RP Singh', 'Lakshmipathy Balaji', 'Shadab Jakati', 'Amit Singh', 'Ish Sodhi', 'Tymal Mills',
     'Shane Warne', 'Pragyan Ojha', 'Siddharth Kaul', 'Basil Thampi', 'Barinder Sran', 'Manpreet Gony', 'Pradeep Sangwan',
+    'Rahul Sharma', 'Rahul Shukla', 'Pankaj Singh', 'Abhimanyu Mithun', 'Sudeep Tyagi', 'Siddharth Trivedi',
+    'Parvinder Awana', 'Ashok Dinda', 'Joginder Sharma', 'Harmeet Singh', 'Sunny Gupta', 'Avishkar Salvi',
   ],
   WK: [
     'MS Dhoni', 'Rishabh Pant', 'Wriddhiman Saha', 'Parthiv Patel', 'Naman Ojha', 'Jonny Bairstow', 'Nicholas Pooran', 'Jitesh Sharma', 'Rahmanullah Gurbaz', 'Phil Salt',
@@ -36,6 +42,7 @@ const groups = {
     'Thisara Perera', 'Moises Henriques', 'Ben Cutting', 'Corey Anderson', 'Stuart Binny',
     'Jacques Kallis', 'Albie Morkel', 'Azhar Mahmood', 'Ryan ten Doeschate', 'Kevon Cooper', 'Darren Sammy', 'Wayne Parnell', 'Grant Elliott', 'Colin Munro', 'Pawan Negi',
     'Rishi Dhawan', 'Rajat Bhatia', 'Anukul Roy', 'Raj Angad Bawa', 'Ramandeep Singh',
+    'Sachin Baby', 'Jagadeesha Suchith', 'Aman Hakim Khan', 'Jayant Yadav', 'Shreyas Gopal', 'Shahbaz Ahmed',
   ],
 }
 
@@ -231,6 +238,18 @@ const rtmTeamByPlayer = new Map(
   ['Andre Russell', 'KKR'], ['Sunil Narine', 'KKR'], ['Gautam Gambhir', 'KKR'],
   ['David Warner', 'SRH'], ['Bhuvneshwar Kumar', 'SRH'], ['Virender Sehwag', 'DC'],
   ['Shane Watson', 'RR'], ['Shaun Marsh', 'PBKS'],
+  ['S Badrinath', 'CSK'], ['Unmukt Chand', 'DC'], ['Venugopal Rao', 'DC'], ['Bharat Chipli', 'RCB'],
+  ['Aakash Chopra', 'KKR'], ['Ashok Menaria', 'RR'], ['Robin Bist', 'RR'], ['Biplab Samantray', 'SRH'],
+  ['Rohan Gavaskar', 'KKR'], ['Faiz Fazal', 'RR'], ['Abhinav Manohar', 'GT'], ['Anirudha Srikkanth', 'CSK'],
+  ['Manpreet Juneja', 'DC'], ['Anmolpreet Singh', 'MI'], ['Priyam Garg', 'SRH'], ['Hemang Badani', 'CSK'],
+  ['Abhishek Jhunjhunwala', 'RR'], ['Yogesh Nagar', 'DC'], ['Akshath Reddy', 'SRH'], ['Dwaraka Ravi Teja', 'SRH'],
+  ['Ishank Jaggi', 'KKR'], ['Rajesh Bishnoi', 'RR'], ['Niraj Patel', 'RR'],
+  ['Rahul Sharma', 'DC'], ['Rahul Shukla', 'RR'], ['Pankaj Singh', 'RR'], ['Abhimanyu Mithun', 'RCB'],
+  ['Sudeep Tyagi', 'CSK'], ['Siddharth Trivedi', 'RR'], ['Parvinder Awana', 'PBKS'], ['Ashok Dinda', 'KKR'],
+  ['Joginder Sharma', 'CSK'], ['Harmeet Singh', 'RR'], ['Sunny Gupta', 'DC'], ['Avishkar Salvi', 'MI'],
+  ['Sachin Baby', 'RCB'], ['Jagadeesha Suchith', 'MI'], ['Aman Hakim Khan', 'DC'],
+  ['Jayant Yadav', 'GT'], ['Shreyas Gopal', 'RR'], ['Shahbaz Ahmed', 'RCB'],
+  ['VVS Laxman', null],
 ].forEach(([name, team]) => rtmTeamByPlayer.set(name, team))
 rtmTeamByPlayer.delete('Herschelle Gibbs')
 
@@ -498,7 +517,19 @@ function makePlayer(name, role, index) {
   const overseas = overseasNames.has(name)
   const rating = ratingOverrides.get(name) || 76 + ((index * 7 + name.length * 2) % 6)
   const basePrice = [0.5, 0.75, 1, 1.25, 1.5, 2][(index * 3 + name.length) % 6]
-  const career = careerRecords[name]
+  const career = careerRecords[name] || {
+    matches: 0,
+    runs: 0,
+    battingAvg: null,
+    strikeRate: null,
+    wickets: 0,
+    economy: null,
+    bowlingAvg: null,
+    highScore: 0,
+    keeperDismissals: 0,
+    peakSeason: 'Not verified',
+    statsVerified: false,
+  }
 
   return {
     id,

@@ -492,7 +492,7 @@ function App() {
   const startAuction = async () => {
     let preparedSquadSize = squadSize
     let preparedManagerCount = members.length
-    let preparedPlayerPool = shufflePlayerPool(getPlayerPool(preparedManagerCount))
+    let preparedPlayerPool = shufflePlayerPool(getPlayerPool(preparedManagerCount, preparedSquadSize))
     const preparedTeamPool = shuffleArray(IPL_TEAMS.map((team) => team.id))
     try {
       const result = await runTransaction(ref(db, `${ROOM_ROOT}/${roomCode}`), (current) => {
@@ -503,7 +503,7 @@ function App() {
         if (managerCount !== preparedManagerCount || state.squadSize !== preparedSquadSize) {
           preparedManagerCount = managerCount
           preparedSquadSize = state.squadSize
-          preparedPlayerPool = shufflePlayerPool(getPlayerPool(preparedManagerCount))
+          preparedPlayerPool = shufflePlayerPool(getPlayerPool(preparedManagerCount, preparedSquadSize))
         }
         state.status = 'live'
         state.phase = 'franchises'

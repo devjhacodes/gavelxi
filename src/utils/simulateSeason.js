@@ -38,9 +38,9 @@ function bowlingStrength(player) {
   return wicketRate * 28 + (32 - average) * 0.45 + (8.5 - economy) * 3 + roleBonus
 }
 
-function pickPlayingXI(squad) {
+function pickPlayingXI(squad, squadSize) {
   const overseasLimit = 4
-  const xiLimit = Math.min(11, squad.length)
+  const xiLimit = Math.min(11, squadSize, squad.length)
   const selected = []
   const alreadySelected = new Set()
   const overseasCount = () => selected.filter((player) => player.isOverseas).length
@@ -68,7 +68,7 @@ function pickPlayingXI(squad) {
   return selected.sort((a, b) => battingStrength(b) - battingStrength(a))
 }
 
-function makeLeagueTeams(leaderboard) {
+function makeLeagueTeams(leaderboard, squadSize) {
   return leaderboard.map(({ id, manager, score }) => {
     const franchise = franchiseById(manager.teamId)
     const squad = managerSquad(manager).map(({ player, price }) => ({
@@ -76,7 +76,7 @@ function makeLeagueTeams(leaderboard) {
       soldPrice: Number(price || 0),
       statsKey: `${id}:${player.id}`,
     }))
-    const xi = pickPlayingXI(squad)
+    const xi = pickPlayingXI(squad, squadSize)
     const dedicatedBowlers = xi
       .filter((player) => player.role === 'BOWL' || player.role === 'AR')
       .sort((a, b) => bowlingStrength(b) - bowlingStrength(a))
@@ -445,7 +445,8 @@ function makeImpactAwards(players) {
 }
 
 export function simulateSeason(room, leaderboard = getLeaderboard(room)) {
-  const teams = makeLeagueTeams(leaderboard)
+  const squadSize = Number(room?.squadSize || room?.settings?.squadSize || 15)
+  const teams = makeLeagueTeams(leaderboard, squadSize)
   const players = makePlayerSeasonStats(teams)
   const statsByKey = new Map(players.map((player) => [player.statsKey, player]))
   const pairings = []

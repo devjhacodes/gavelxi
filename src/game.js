@@ -4,6 +4,55 @@ import { IPL_TEAMS } from './data/iplTeams.js'
 export const DEFAULT_SETTINGS = { purse: 150, squadSize: 15, timerDuration: 15 }
 export const ROLES = ['BAT', 'BOWL', 'WK', 'AR']
 
+const SQUAD_SIZE_RULES = {
+  4: {
+    roleRatio: { BAT: 1, BOWL: 1, AR: 1, WK: 1 },
+    balanceTargets: [{ BAT: 1, BOWL: 1, AR: 1, WK: 1 }],
+    maxOverseas: 2,
+    penaltyPerSlot: 2.5,
+  },
+  5: {
+    roleRatio: { BAT: 2, BOWL: 2, AR: 1, WK: 1 },
+    balanceTargets: [{ BAT: 2, BOWL: 1, AR: 1, WK: 1 }, { BAT: 1, BOWL: 2, AR: 1, WK: 1 }],
+    maxOverseas: 2,
+    penaltyPerSlot: 3.5,
+  },
+  7: {
+    roleRatio: { BAT: 3, BOWL: 3, AR: 1, WK: 1 },
+    balanceTargets: [{ BAT: 3, BOWL: 2, AR: 1, WK: 1 }, { BAT: 2, BOWL: 3, AR: 1, WK: 1 }],
+    maxOverseas: 3,
+    penaltyPerSlot: 3,
+  },
+  11: {
+    roleRatio: { BAT: 4, BOWL: 4, AR: 2, WK: 1 },
+    balanceTargets: [{ BAT: 4, BOWL: 4, AR: 2, WK: 1 }],
+    maxOverseas: 4,
+    penaltyPerSlot: 2.5,
+  },
+  15: {
+    roleRatio: { BAT: 5, BOWL: 5, AR: 3, WK: 2 },
+    balanceTargets: [{ BAT: 5, BOWL: 5, AR: 3, WK: 2 }],
+    maxOverseas: 6,
+    penaltyPerSlot: 2,
+  },
+  18: {
+    roleRatio: { BAT: 6, BOWL: 6, AR: 4, WK: 2 },
+    balanceTargets: [{ BAT: 6, BOWL: 6, AR: 4, WK: 2 }],
+    maxOverseas: 7,
+    penaltyPerSlot: 1.5,
+  },
+}
+
+function getSquadSizeRules(squadSize) {
+  const rules = SQUAD_SIZE_RULES[Number(squadSize)]
+  if (!rules) throw new Error(`Unsupported squad size: ${squadSize}`)
+  return rules
+}
+
+export function getMaxOverseasForSquadSize(squadSize) {
+  return getSquadSizeRules(squadSize).maxOverseas
+}
+
 function asRecord(value) {
   if (Array.isArray(value)) {
     return Object.fromEntries(value.filter(Boolean).map((entry, index) => [entry.id || String(index), entry]))
@@ -97,19 +146,18 @@ function selectMixedByRating(source, count, random) {
   return selected
 }
 
-export function getPlayerPool(memberCount, random = Math.random) {
+export function getPlayerPool(memberCount, squadSize, random = Math.random) {
   const players = [...new Map(IPL_PLAYERS.map((player) => [player.id, player])).values()]
   if (!Number.isInteger(memberCount) || memberCount < 1) {
     throw new Error('A valid manager count is required to build the player pool.')
   }
-  const multiplier = Math.max(4, Math.ceil(memberCount * 1.5))
+  const rules = getSquadSizeRules(squadSize)
+  const multiplier = Math.max(2, Math.ceil(memberCount * 1.4))
   const minimumIndianPerRole = memberCount + 1
   const selected = []
 
   for (const role of ROLES) {
-    const roleCount = role === 'BAT' || role === 'BOWL'
-      ? 4 * multiplier
-      : role === 'AR' ? 2 * multiplier : multiplier
+    const roleCount = rules.roleRatio[role] * multiplier
     const rolePlayers = players.filter((player) => player.role === role)
     const indianPlayers = rolePlayers.filter((player) => !player.isOverseas)
     const overseasPlayers = rolePlayers.filter((player) => player.isOverseas)
@@ -130,7 +178,8 @@ export function getPlayerPool(memberCount, random = Math.random) {
       ...selectMixedByRating(overseasPlayers, overseasCount, random),
     )
   }
-  if (selected.length !== 11 * multiplier) {
+  const expectedPoolSize = ROLES.reduce((total, role) => total + rules.roleRatio[role], 0) * multiplier
+  if (selected.length !== expectedPoolSize) {
     throw new Error('The player catalog cannot fill the requested proportional auction pool.')
   }
   return shuffle(selected, random).map((player) => player.id)
@@ -198,7 +247,7 @@ export function startPlayersPhase(room, now = Date.now()) {
   room.phase = 'players'
   room.unsoldRoundStartsAt = null
   room.resultsAvailableAt = null
-  if (!room.playerPool.length) room.playerPool = getPlayerPool(Object.keys(room.managers).length)
+  if (!room.playerPool.length) room.playerPool = getPlayerPool(Object.keys(room.managers).length, getSquadSize(room))
   room.itemIndex = 0
   room.currentPlayerId = room.playerPool[0] || null
   room.currentBid = room.currentPlayerId ? PLAYER_BY_ID[room.currentPlayerId]?.basePrice || 0.5 : 0
@@ -431,40 +480,44 @@ export function applyRtmAction(room, managerId, action, increment = 0, now = Dat
   return false
 }
 
-function selectPlayingXI(manager) {
+function selectPlayingXI(manager, squadSize) {
+  const maxOverseas = 4
+  const xiLimit = Math.min(11, squadSize)
   const selected = []
   for (const player of managerSquad(manager)
     .map((entry) => ({ ...entry.player, price: entry.price }))
     .sort((a, b) => b.rating - a.rating)) {
-    if (selected.length >= 11) break
-    if (player.isOverseas && selected.filter((item) => item.isOverseas).length >= 4) continue
+    if (selected.length >= xiLimit) break
+    if (player.isOverseas && selected.filter((item) => item.isOverseas).length >= maxOverseas) continue
     selected.push(player)
   }
   return selected
 }
 
-export function scoreManager(manager) {
-  const xi = selectPlayingXI(manager)
+export function scoreManager(manager, squadSize = DEFAULT_SETTINGS.squadSize) {
+  const rules = getSquadSizeRules(squadSize)
+  const xi = selectPlayingXI(manager, squadSize)
   const squad = managerSquad(manager)
-  const roleCounts = Object.fromEntries(ROLES.map((role) => [role, xi.filter((player) => player.role === role).length]))
+  const roleCounts = Object.fromEntries(ROLES.map((role) => [role, squad.filter(({ player }) => player.role === role).length]))
   const missingRoles = ROLES.filter((role) => roleCounts[role] === 0)
   const xiAverageRating = xi.length
     ? xi.reduce((sum, player) => sum + Number(player.rating || 0), 0) / xi.length
     : 0
-  const playerRatingScore = Number((xiAverageRating * 0.7).toFixed(2))
-  const overseasLimit = 4
+  const playerRatingScore = Number(Math.min(70, xiAverageRating * 0.7).toFixed(2))
   const overseasCount = squad.filter(({ player }) => player.isOverseas).length
-  const roleDeviation = Math.abs(roleCounts.BAT - 4)
-    + Math.abs(roleCounts.BOWL - 4)
-    + Math.abs(roleCounts.AR - 2)
-    + Math.abs(roleCounts.WK - 1)
+  const targetBalanceScore = rules.balanceTargets.reduce((bestScore, target) => {
+    const roleDeviation = ROLES.reduce(
+      (deviation, role) => deviation + Math.abs(roleCounts[role] - target[role]),
+      0,
+    )
+    return Math.max(bestScore, 25 - roleDeviation * rules.penaltyPerSlot)
+  }, 0)
   const balanceScore = Number(Math.max(0, Math.min(
     25,
-    25
-      - roleDeviation * 2.5
+    targetBalanceScore
       - (roleCounts.WK === 0 || roleCounts.AR === 0 ? 4 : 0)
-      - Math.max(0, 11 - xi.length) * 5
-      - Math.max(0, overseasCount - overseasLimit) * 6,
+      - Math.max(0, squadSize - squad.length) * 5
+      - Math.max(0, overseasCount - rules.maxOverseas) * 6,
   )).toFixed(2))
   const totalSpent = Number(manager.teamPrice || 0)
     + squad.reduce((sum, { price }) => sum + Number(price || 0), 0)
@@ -503,8 +556,9 @@ function compareStarPower(a, b) {
 }
 
 export function getLeaderboard(room) {
+  const squadSize = getSquadSize(room)
   const ranked = Object.entries(room.managers || {})
-    .map(([id, manager]) => ({ id, manager, score: scoreManager(manager) }))
+    .map(([id, manager]) => ({ id, manager, score: scoreManager(manager, squadSize) }))
     .sort((a, b) => b.score.total - a.score.total)
   const leaderboard = []
   while (ranked.length) {
