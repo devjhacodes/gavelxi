@@ -9,7 +9,7 @@ import { IPL_PLAYERS, PLAYER_BY_ID } from './data/iplPlayers'
 import { IPL_TEAMS } from './data/iplTeams'
 import { simulateSeason } from './utils/simulateSeason'
 import {
-  advanceAuction, canManagerBid, DEFAULT_SETTINGS, franchiseById, getLeaderboard,
+  advanceAuction, applyRtmAction, canManagerBid, DEFAULT_SETTINGS, franchiseById, getLeaderboard,
   getPlayerPool, managerSquad, maxPlayerBid, missingMandatoryRoles, normalizeRoomState,
   playerBidLockReason,
 } from './game'
@@ -77,7 +77,7 @@ function makeRoom(managerId, managerName) {
     timerDuration: DEFAULT_SETTINGS.timerDuration,
     squadSize: DEFAULT_SETTINGS.squadSize,
     managers: {
-      [managerId]: { id: managerId, name: managerName, purse: DEFAULT_SETTINGS.purse, teamId: null, squad: [] },
+      [managerId]: { id: managerId, name: managerName, purse: DEFAULT_SETTINGS.purse, teamId: null, teamCode: null, teamPrice: 0, rtmRemaining: 1, squad: [] },
     },
     phase: 'lobby',
     teams: {},
@@ -89,6 +89,9 @@ function makeRoom(managerId, managerName) {
     currentBid: 0,
     currentBidder: null,
     bidEndsAt: null,
+    rtmPhase: null,
+    rtmOwnerId: null,
+    rtmOriginalBidder: null,
     playerPool: [],
     unsoldPlayers: [],
     unsoldPool: [],
@@ -275,7 +278,7 @@ function App() {
       const localNow = Date.now()
       const now = localNow + serverOffset
       setClockNow(localNow)
-      const finalizeAt = target.bidEndsAt + (isHost ? 0 : 1500)
+      const finalizeAt = target.bidEndsAt + (room.rtmPhase || isHost ? 0 : 1500)
       if (now >= finalizeAt) {
         finalizeCurrentItem(target).then((finished) => {
           if (active && !finished) timeout = window.setTimeout(tick, 1500)
@@ -289,7 +292,7 @@ function App() {
       active = false
       window.clearTimeout(timeout)
     }
-  }, [finalizeCurrentItem, isHost, joined, room?.bidEndsAt, room?.itemIndex, room?.phase, serverOffset])
+  }, [finalizeCurrentItem, isHost, joined, room?.bidEndsAt, room?.itemIndex, room?.phase, room?.rtmPhase, serverOffset])
 
   useEffect(() => {
     if (!joined || !roomCode || room?.phase !== 'unsold' || !room.unsoldRoundStartsAt) return undefined
@@ -421,7 +424,7 @@ function App() {
         if (roomState.phase !== 'lobby') return
         if (Object.keys(roomState.managers || {}).length >= 10) return
         roomState.managers = roomState.managers || {}
-        roomState.managers[managerId] = { id: managerId, name: cleanName, purse: roomState.settings.purse, teamId: null, squad: [] }
+        roomState.managers[managerId] = { id: managerId, name: cleanName, purse: roomState.settings.purse, teamId: null, teamCode: null, teamPrice: 0, rtmRemaining: 1, squad: [] }
         return roomState
       })
       if (!result.committed) {
@@ -489,7 +492,7 @@ function App() {
   const startAuction = async () => {
     let preparedSquadSize = squadSize
     let preparedManagerCount = members.length
-    let preparedPlayerPool = shufflePlayerPool(getPlayerPool((preparedSquadSize + 4) * preparedManagerCount, preparedManagerCount))
+    let preparedPlayerPool = shufflePlayerPool(getPlayerPool(preparedManagerCount))
     const preparedTeamPool = shuffleArray(IPL_TEAMS.map((team) => team.id))
     try {
       const result = await runTransaction(ref(db, `${ROOM_ROOT}/${roomCode}`), (current) => {
@@ -500,7 +503,7 @@ function App() {
         if (managerCount !== preparedManagerCount || state.squadSize !== preparedSquadSize) {
           preparedManagerCount = managerCount
           preparedSquadSize = state.squadSize
-          preparedPlayerPool = shufflePlayerPool(getPlayerPool((preparedSquadSize + 4) * preparedManagerCount, preparedManagerCount))
+          preparedPlayerPool = shufflePlayerPool(getPlayerPool(preparedManagerCount))
         }
         state.status = 'live'
         state.phase = 'franchises'
@@ -538,7 +541,7 @@ function App() {
         const now = Date.now() + serverOffset
         const currentItemId = state.phase === 'franchises' ? state.currentTeamId : state.currentPlayerId
         if (state.phase !== targetPhase || state.itemIndex !== targetItemIndex || currentItemId !== targetItemId) return
-        if (!bidder || !state.bidEndsAt || state.bidEndsAt <= now || state.currentBidder === managerId) return
+        if (!bidder || !state.bidEndsAt || state.bidEndsAt <= now || state.currentBidder === managerId || state.rtmPhase) return
         const nextBid = Number((Number(state.currentBid || 0) + increment).toFixed(2))
         if (state.phase === 'franchises') {
           if (bidder.teamId || nextBid > bidder.purse) return
@@ -552,6 +555,28 @@ function App() {
         return state
       })
       if (!result.committed) setNotice('Bid not placed — purse, squad rules, or another manager’s bid changed.')
+    } catch (reason) {
+      reportError(reason)
+    } finally {
+      actionLock.current = false
+      setIsBidding(false)
+    }
+  }
+
+  const resolveRtm = async (action, increment = 0) => {
+    if (actionLock.current) return
+    actionLock.current = true
+    setIsBidding(true)
+    setError('')
+    try {
+      const result = await runTransaction(ref(db, `${ROOM_ROOT}/${roomCode}`), (current) => {
+        if (!current) return
+        const state = normalizeRoomState(current)
+        const now = Date.now() + serverOffset
+        if (!applyRtmAction(state, managerId, action, increment, now)) return
+        return state
+      })
+      if (!result.committed) setNotice('RTM action not accepted — the offer, timer, or squad eligibility changed.')
     } catch (reason) {
       reportError(reason)
     } finally {
@@ -613,7 +638,7 @@ function App() {
             <h1 className="max-w-xl text-5xl font-black leading-[.98] tracking-[-.055em] sm:text-7xl">Build your<br /><span className="text-amber-300">dream XI.</span></h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-zinc-400 sm:text-lg">Pick a franchise, outbid your friends for the legends, and take your squad to the top of the leaderboard.</p>
             <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
-              {[['15', 'franchises'], [String(IPL_PLAYERS.length), 'players'], ['2–10', 'managers']].map(([value, label]) => <div key={label} className="rounded-2xl border border-white/[.07] bg-white/[.025] p-4"><div className="text-2xl font-black text-zinc-100">{value}</div><div className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-zinc-500">{label}</div></div>)}
+              {[[String(IPL_TEAMS.length), 'franchises'], [String(IPL_PLAYERS.length), 'players'], ['2–10', 'managers']].map(([value, label]) => <div key={label} className="rounded-2xl border border-white/[.07] bg-white/[.025] p-4"><div className="text-2xl font-black text-zinc-100">{value}</div><div className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-zinc-500">{label}</div></div>)}
             </div>
           </div>
           <div className="mx-auto w-full max-w-md rounded-3xl border border-white/10 bg-[#11161e]/90 p-6 shadow-2xl shadow-black/30 sm:p-8">
@@ -707,6 +732,7 @@ function App() {
           isHost={isHost}
           roleColor={roleColor}
           placeBid={placeBid}
+          resolveRtm={resolveRtm}
           skipItem={skipItem}
           copyInvite={copyInvite}
           copyDone={copyDone}
@@ -751,7 +777,7 @@ function LiveAuctionHUD({
   room, manager, managerId, members, activeTeam, activePlayer, currentBidderName, squadSize,
   myTeam, mySquad, auctionPool, secondsLeft, isUnsoldRound,
   isBlockOpening, isBidding, bidDisabled, playerLockReason, isHost,
-  roleColor, placeBid, skipItem, copyInvite, copyDone, changeRoom,
+  roleColor, placeBid, resolveRtm, skipItem, copyInvite, copyDone, changeRoom,
 }) {
   const leadingManager = room.managers[room.currentBidder]
   const leadingTeam = room.phase === 'franchises'
@@ -780,13 +806,19 @@ function LiveAuctionHUD({
     ? 'FRANCHISE'
     : isUnsoldRound ? 'UNSOLD' : 'MAIN'
   const roundCounter = `${room.itemIndex + 1}/${auctionPool.length}`
+  const rtmOwnerName = room.managers[room.rtmOwnerId]?.name
+  const originalBidder = room.managers[room.rtmOriginalBidder]
+  const canRtmMatch = manager?.rtmRemaining === 1
+    && Number(manager.purse || 0) >= Number(room.currentBid || 0)
+    && mySquad.length < squadSize
+    && (!activePlayer?.isOverseas || mySquad.filter(({ player }) => player.isOverseas).length < 4)
 
   return <>
     <section className="flex flex-col gap-2">
       <div className="grid gap-1.5 lg:grid-cols-12 lg:gap-3">
       <header className="col-span-full flex h-12 min-w-0 items-center gap-1.5 rounded-xl border border-white/[.07] bg-[#10151d] px-2 sm:gap-2 sm:px-3">
         <span className={`shrink-0 rounded-lg px-2 py-1 text-[9px] font-black tracking-wide sm:text-[10px] ${isUnsoldRound ? 'animate-pulse bg-rose-500/15 text-rose-200 ring-1 ring-rose-400/30' : 'bg-white/[.06] text-zinc-200'}`}>
-          {phaseLabel} {roundCounter}
+          {room.rtmPhase ? `RTM ${room.rtmPhase}` : `${phaseLabel} ${roundCounter}`}
         </span>
         <span className="min-w-0 truncate rounded-lg bg-white/[.04] px-2 py-1 text-[9px] font-black text-zinc-400 sm:text-[10px]">
           {myTeam ? <span className="rounded px-1 py-0.5" style={{ backgroundColor: myTeam.color, color: myTeam.accent }}>{myTeam.short}</span> : 'NO TEAM'}
@@ -820,7 +852,7 @@ function LiveAuctionHUD({
           <div className="mt-1 flex min-w-0 items-center gap-2 text-[10px] text-zinc-400">
             {activePlayer
               ? <><span className="shrink-0">Base: {money(activePlayer.basePrice)}</span><span className="text-zinc-700">·</span><span className="truncate"><b className="text-amber-200">Peak:</b> {activePlayer.peakSeason || 'Not verified'}</span></>
-              : <span className="truncate">{activeTeam ? `${activeTeam.titles} IPL ${activeTeam.titles === 1 ? 'title' : 'titles'} · Base: ${money(0.5)}` : ''}</span>}
+              : <span className="truncate">{activeTeam ? `Active franchise · Base: ${money(0.5)}` : ''}</span>}
           </div>
 
           {activePlayer && <div className="mt-3 grid grid-cols-4 gap-1.5">
@@ -848,20 +880,56 @@ function LiveAuctionHUD({
 
         <div className="mt-2 shrink-0 border-t border-white/[.06] pt-2.5 pb-1">
           {playerLockReason && <div role="status" className="mb-2 truncate rounded-lg border border-rose-300/20 bg-rose-300/[.06] px-2.5 py-1.5 text-[9px] font-bold text-rose-200">{playerLockReason}</div>}
-          <div className="grid grid-cols-4 gap-1.5">
+          {room.rtmPhase === 'OFFER' && (managerId === room.rtmOwnerId
+            ? <button type="button" disabled={isBidding || secondsLeft <= 0} onClick={() => resolveRtm('claim')} className="min-h-12 w-full rounded-xl bg-amber-300 px-3 text-sm font-black text-zinc-950 disabled:opacity-40">Use RTM (₹{Number(room.currentBid).toFixed(2)} Cr)</button>
+            : <div className="rounded-xl border border-white/[.07] px-3 py-3 text-center text-xs font-semibold text-zinc-400">RTM offer · Waiting for {rtmOwnerName || 'franchise owner'}</div>)}
+          {room.rtmPhase === 'COUNTER' && (managerId === room.rtmOriginalBidder
+            ? <div className="grid grid-cols-4 gap-1.5">
+              <button type="button" disabled={isBidding || secondsLeft <= 0} onClick={() => resolveRtm('counter', 0)} className="min-h-12 rounded-xl bg-amber-300 px-1 text-[10px] font-black text-zinc-950 disabled:opacity-40 sm:text-xs">Hold ₹{Number(room.currentBid).toFixed(2)} Cr</button>
+              {LIVE_QUICK_BIDS.map((amount) => {
+                const raisedBid = Number((Number(room.currentBid) + amount).toFixed(2))
+                const canRaise = originalBidder && raisedBid <= Number(originalBidder.purse || 0)
+                return <button type="button" key={amount} disabled={isBidding || secondsLeft <= 0 || !canRaise} onClick={() => resolveRtm('counter', amount)} className="min-h-12 rounded-xl border border-white/[.09] bg-white/[.025] px-1 text-[10px] font-black text-zinc-300 transition hover:border-amber-300/30 hover:text-amber-200 disabled:opacity-35 sm:text-xs">+₹{amount} Cr</button>
+              })}
+            </div>
+            : <div className="rounded-xl border border-white/[.07] px-3 py-3 text-center text-xs font-semibold text-zinc-400">RTM claimed · Waiting for {originalBidder?.name || 'highest bidder'}</div>)}
+          {room.rtmPhase === 'MATCH' && (managerId === room.rtmOwnerId
+            ? <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={isBidding || secondsLeft <= 0 || !canRtmMatch} onClick={() => resolveRtm('match')} className="min-h-12 rounded-xl bg-amber-300 px-2 text-xs font-black text-zinc-950 disabled:opacity-40">Match ₹{Number(room.currentBid).toFixed(2)} Cr</button>
+              <button type="button" disabled={isBidding || secondsLeft <= 0} onClick={() => resolveRtm('pass')} className="min-h-12 rounded-xl border border-white/[.09] bg-white/[.025] px-2 text-xs font-black text-zinc-300 disabled:opacity-40">Pass</button>
+            </div>
+            : <div className="rounded-xl border border-white/[.07] px-3 py-3 text-center text-xs font-semibold text-zinc-400">Counter received · Waiting for {rtmOwnerName || 'franchise owner'}</div>)}
+          {!room.rtmPhase && <div className="grid grid-cols-4 gap-1.5">
             <button type="button" disabled={bidDisabled} onClick={() => placeBid(0.5)} className="col-span-2 flex min-h-12 items-center justify-center gap-1 rounded-xl bg-amber-300 px-2 text-xs font-black text-zinc-950 transition hover:bg-amber-200 disabled:bg-zinc-800 disabled:text-zinc-500 sm:text-sm">
               {isBlockOpening ? 'Bidding opens…' : isBidding ? 'Placing…' : room.currentBidder === managerId ? 'You’re leading' : `BID ₹${nextBid.toFixed(1)} Cr`}
               {!isBlockOpening && !isBidding && room.currentBidder !== managerId && <ArrowUpRight size={15} />}
             </button>
             {LIVE_QUICK_BIDS.map((amount) => <button type="button" key={amount} disabled={bidDisabled} onClick={() => placeBid(amount)} className="min-h-12 rounded-xl border border-white/[.09] bg-white/[.025] px-1 text-[10px] font-black text-zinc-300 transition hover:border-amber-300/30 hover:text-amber-200 disabled:opacity-35 sm:text-xs">+{amount} Cr</button>)}
-          </div>
-          {bidDisabled && !playerLockReason && <div role="status" className="mt-1 truncate text-center text-[9px] font-semibold text-zinc-500">{bidReason}</div>}
+          </div>}
+          {!room.rtmPhase && bidDisabled && !playerLockReason && <div role="status" className="mt-1 truncate text-center text-[9px] font-semibold text-zinc-500">{bidReason}</div>}
           {isHost && <button type="button" onClick={skipItem} className="mt-1 w-full text-center text-[9px] font-semibold text-zinc-600 hover:text-zinc-300">Skip / Next item</button>}
         </div>
       </section>
 
       </div>
     </section>
+
+    {room.phase === 'franchises' && <section className="mt-4 rounded-2xl border border-white/[.08] bg-[#10151d] p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-xs font-extrabold">Active IPL Franchises</h2>
+        <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">{IPL_TEAMS.length} available</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5 xl:grid-cols-10">
+        {IPL_TEAMS.map((team) => {
+          const owner = room.managers[room.teams?.[team.id]?.ownerId]
+          const isCurrent = room.currentTeamId === team.id
+          return <div key={team.id} className={`min-w-0 rounded-lg border px-2 py-2 ${isCurrent ? 'border-amber-300/50 bg-amber-300/[.07]' : 'border-white/[.06] bg-black/15'}`}>
+            <div className="truncate text-[10px] font-black" style={{ color: team.color }}>{team.short}</div>
+            <div className="mt-0.5 truncate text-[8px] text-zinc-500">{owner?.name || (isCurrent ? 'On the block' : 'Available')}</div>
+          </div>
+        })}
+      </div>
+    </section>}
 
     <section className="mt-4">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -908,7 +976,10 @@ function TeamsOverview({ members, managerId, squadSize, roleColor, startingPurse
           </div>
         </div>
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[.06] pt-2.5">
-          <span className="text-[10px] font-bold text-zinc-300">Squad {squad.length}/{squadSize}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold text-zinc-300">Squad {squad.length}/{squadSize}</span>
+            <span className="rounded-md border border-amber-300/20 bg-amber-300/[.06] px-1.5 py-0.5 text-[9px] font-black text-amber-200">RTM: {entry.rtmRemaining ?? 1}</span>
+          </div>
           <div className="flex min-w-0 flex-wrap justify-end gap-1">
             {missing.length
               ? <><span className="text-[9px] font-bold text-rose-300">Needs:</span>{missing.map((role) => <span key={role} className={`rounded px-1.5 py-0.5 text-[8px] font-black ${roleColor(role)}`}>{role}</span>)}</>
@@ -964,7 +1035,7 @@ function AuctionResultsView({ season, onBack }) {
       title: 'Tournament MVP',
       subtitle: 'Highest simulated match impact',
       player: season.awards.mvp,
-      detail: (player) => `${player.impactPoints} impact · ${player.runs} runs · ${player.wickets} wickets · includes +${player.legacyBonus} franchise legacy`,
+      detail: (player) => `${player.impactPoints} impact · ${player.runs} runs · ${player.wickets} wickets`,
     },
     {
       title: 'Most Overpaid Player',
@@ -1002,9 +1073,9 @@ function AuctionResultsView({ season, onBack }) {
     {activeTab === 'standings' && <>
       <div className="overflow-hidden rounded-2xl border border-white/[.08] bg-[#10151d]">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-[10px] sm:text-xs">
+          <table className="w-full min-w-[720px] text-left text-[10px] sm:text-xs">
             <thead className="bg-black/20 text-[8px] font-bold uppercase tracking-widest text-zinc-600 sm:text-[9px]"><tr>
-              <th className="px-3 py-3">Rank</th><th className="px-3 py-3">Franchise + Manager</th><th className="px-3 py-3 text-right">Players <span className="text-zinc-700">/70</span></th><th className="px-3 py-3 text-right">Balance <span className="text-zinc-700">/25</span></th><th className="px-3 py-3 text-right">Legacy <span className="text-zinc-700">/5</span></th><th className="px-3 py-3 text-right">Total <span className="text-zinc-700">/100</span></th>
+              <th className="px-3 py-3">Rank</th><th className="px-3 py-3">Franchise + Manager</th><th className="px-3 py-3 text-right">Playing XI <span className="text-zinc-700">/70</span></th><th className="px-3 py-3 text-right">Squad Balance</th><th className="px-3 py-3 text-right">Auction Efficiency <span className="text-zinc-700">/5</span></th><th className="px-3 py-3 text-right">Total <span className="text-zinc-700">/100</span></th>
             </tr></thead>
             <tbody className="divide-y divide-white/[.05]">{season.standings.map((row) => <tr key={row.managerId} className={row.rank === 1 ? 'bg-amber-300/[.035]' : ''}>
               <td className="whitespace-nowrap px-3 py-3 font-black text-amber-300">#{row.rank}</td>
@@ -1013,8 +1084,8 @@ function AuctionResultsView({ season, onBack }) {
                 <span className="min-w-0"><span className="block truncate font-bold text-zinc-100">{row.franchise?.name || 'Independent XI'}</span><span className="mt-0.5 block truncate text-[9px] text-zinc-500">{row.manager.name}</span></span>
               </div></td>
               <td className="px-3 py-3 text-right tabular-nums text-zinc-300">{row.playerRatingScore.toFixed(1)}</td>
-              <td className="px-3 py-3 text-right tabular-nums text-zinc-300">{row.balanceScore.toFixed(1)}</td>
-              <td className="px-3 py-3 text-right tabular-nums text-zinc-300">{row.franchiseLegacyBonus.toFixed(1)}</td>
+              <td className="px-3 py-3 text-right tabular-nums text-zinc-300">Squad Balance: {row.balanceScore.toFixed(1)} / 25</td>
+              <td className="px-3 py-3 text-right tabular-nums text-zinc-300">{row.auctionEfficiencyScore.toFixed(1)}</td>
               <td className="px-3 py-3 text-right font-black tabular-nums text-amber-200">{row.finalTeamScore.toFixed(1)}</td>
             </tr>)}</tbody>
           </table>

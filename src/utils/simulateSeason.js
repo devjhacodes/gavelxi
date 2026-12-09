@@ -38,8 +38,8 @@ function bowlingStrength(player) {
   return wicketRate * 28 + (32 - average) * 0.45 + (8.5 - economy) * 3 + roleBonus
 }
 
-function pickPlayingXI(squad, squadSize) {
-  const overseasLimit = squadSize <= 5 ? 2 : 4
+function pickPlayingXI(squad) {
+  const overseasLimit = 4
   const xiLimit = Math.min(11, squad.length)
   const selected = []
   const alreadySelected = new Set()
@@ -68,7 +68,7 @@ function pickPlayingXI(squad, squadSize) {
   return selected.sort((a, b) => battingStrength(b) - battingStrength(a))
 }
 
-function makeLeagueTeams(leaderboard, squadSize) {
+function makeLeagueTeams(leaderboard) {
   return leaderboard.map(({ id, manager, score }) => {
     const franchise = franchiseById(manager.teamId)
     const squad = managerSquad(manager).map(({ player, price }) => ({
@@ -76,7 +76,7 @@ function makeLeagueTeams(leaderboard, squadSize) {
       soldPrice: Number(price || 0),
       statsKey: `${id}:${player.id}`,
     }))
-    const xi = pickPlayingXI(squad, squadSize)
+    const xi = pickPlayingXI(squad)
     const dedicatedBowlers = xi
       .filter((player) => player.role === 'BOWL' || player.role === 'AR')
       .sort((a, b) => bowlingStrength(b) - bowlingStrength(a))
@@ -84,18 +84,18 @@ function makeLeagueTeams(leaderboard, squadSize) {
       .filter((player) => !dedicatedBowlers.some((bowler) => bowler.id === player.id))
       .sort((a, b) => bowlingStrength(b) - bowlingStrength(a))
     const bowlingOptions = [...dedicatedBowlers, ...partTimers].slice(0, 6)
-    const legacyBonus = score.franchiseLegacyBonus || 0
     const finalTeamScore = score.total
 
     return {
       id,
       manager,
       franchise,
-      legacyBonus,
       finalTeamScore,
       playerRatingScore: score.playerRatingScore,
       balanceScore: score.balanceScore,
-      franchiseLegacyBonus: score.franchiseLegacyBonus,
+      auctionEfficiencyScore: score.auctionEfficiencyScore,
+      marqueeRatings: score.marqueeRatings,
+      remainingPurse: score.remainingPurse,
       squad,
       xi,
       bowlingOptions,
@@ -107,8 +107,9 @@ function makeLeagueTeams(leaderboard, squadSize) {
         finalTeamScore,
         playerRatingScore: score.playerRatingScore,
         balanceScore: score.balanceScore,
-        franchiseLegacyBonus: score.franchiseLegacyBonus,
-        legacyBonus,
+        auctionEfficiencyScore: score.auctionEfficiencyScore,
+        marqueeRatings: score.marqueeRatings,
+        remainingPurse: score.remainingPurse,
         played: 0,
         wins: 0,
         losses: 0,
@@ -130,7 +131,6 @@ function makePlayerSeasonStats(teams) {
     managerId: team.id,
     managerName: team.manager.name,
     franchise: team.franchise,
-    legacyBonus: team.legacyBonus,
     matchesPlayed: 0,
     innings: 0,
     runs: 0,
@@ -178,12 +178,10 @@ function scoreValue(random, batter, bowler, battingTeam, target, runs, overIndex
     ? clamp(1 + (requiredRate - strikeRate) / 1800, 0.9, 1.12)
     : 1
   const positionFactor = positionIndex >= 6 ? 1.06 : positionIndex < 3 ? 1.02 : 1
-  const legacyFactor = 1 + battingTeam.legacyBonus / 1000
   const attackFactor = clamp(
     (strikeRate / 135)
       * pressureFactor
       * positionFactor
-      * legacyFactor
       * clamp(1 + (economy - 8.5) * 0.018 + (bowlingAverage - 30) * 0.0007, 0.82, 1.16),
     0.72,
     1.34,
@@ -400,7 +398,6 @@ function makeImpactAwards(players) {
       + economyBonus
       + strikeRateBonus
       + player.fieldingImpact
-      + (player.matchesPlayed ? player.legacyBonus : 0)
     const impactPoints = Math.round(simulatedMatchImpact)
     const valuePerCrore = simulatedMatchImpact / Math.max(0.5, player.soldPrice)
     return {
@@ -448,8 +445,7 @@ function makeImpactAwards(players) {
 }
 
 export function simulateSeason(room, leaderboard = getLeaderboard(room)) {
-  const squadSize = Number(room?.squadSize || room?.settings?.squadSize || 11)
-  const teams = makeLeagueTeams(leaderboard, squadSize)
+  const teams = makeLeagueTeams(leaderboard)
   const players = makePlayerSeasonStats(teams)
   const statsByKey = new Map(players.map((player) => [player.statsKey, player]))
   const pairings = []
@@ -541,21 +537,35 @@ export function simulateSeason(room, leaderboard = getLeaderboard(room)) {
       ? Number((team.table.runsFor / team.table.oversFor - team.table.runsAgainst / team.table.oversAgainst).toFixed(3))
       : 0
   })
-  const standings = teams.map((team) => team.table).sort((a, b) => (
-    b.finalTeamScore - a.finalTeamScore
-    || a.manager.name.localeCompare(b.manager.name)
-    || a.managerId.localeCompare(b.managerId)
-  )).map((team, index, rows) => ({
+  const rankedStandings = teams.map((team) => team.table).sort((a, b) => b.finalTeamScore - a.finalTeamScore)
+  const standings = []
+  while (rankedStandings.length) {
+    const leadingScore = rankedStandings[0].finalTeamScore
+    const closeScores = rankedStandings.filter((team) => leadingScore - team.finalTeamScore <= 0.5)
+    closeScores.sort((a, b) => {
+      for (let index = 0; index < Math.max(a.marqueeRatings.length, b.marqueeRatings.length, 2); index += 1) {
+        const difference = Number(b.marqueeRatings[index] || 0) - Number(a.marqueeRatings[index] || 0)
+        if (difference) return difference
+      }
+      return b.remainingPurse - a.remainingPurse
+        || a.manager.name.localeCompare(b.manager.name)
+        || a.managerId.localeCompare(b.managerId)
+    })
+    standings.push(...closeScores)
+    const closeIds = new Set(closeScores.map((team) => team.managerId))
+    for (let index = rankedStandings.length - 1; index >= 0; index -= 1) {
+      if (closeIds.has(rankedStandings[index].managerId)) rankedStandings.splice(index, 1)
+    }
+  }
+  const standingsWithRank = standings.map((team, index) => ({
     ...team,
-    rank: index > 0 && team.finalTeamScore === rows[index - 1].finalTeamScore
-      ? rows[index - 1].rank
-      : index + 1,
+    rank: index + 1,
   }))
 
   const awardResults = makeImpactAwards(players)
   return {
     matchesPerMatchup,
-    standings,
+    standings: standingsWithRank,
     matches: matchResults,
     headToHead: pairings,
     squads: teams.map((team) => ({
@@ -565,8 +575,7 @@ export function simulateSeason(room, leaderboard = getLeaderboard(room)) {
       finalTeamScore: team.finalTeamScore,
       playerRatingScore: team.playerRatingScore,
       balanceScore: team.balanceScore,
-      franchiseLegacyBonus: team.franchiseLegacyBonus,
-      legacyBonus: team.legacyBonus,
+      auctionEfficiencyScore: team.auctionEfficiencyScore,
       squad: team.squad,
       xi: team.xi,
     })),

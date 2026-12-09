@@ -11,7 +11,7 @@ const groups = {
   ],
   BOWL: [
     'Lasith Malinga', 'Jasprit Bumrah', 'Bhuvneshwar Kumar', 'Yuzvendra Chahal', 'Rashid Khan', 'Sunil Narine', 'Amit Mishra', 'Harbhajan Singh', 'Piyush Chawla', 'Ravichandran Ashwin',
-    'Mohammed Shami', 'Mohammed Siraj', 'Trent Boult', 'Kagiso Rabada', 'Pat Cummins', 'Mitchell Starc', 'Shaun Tait', 'Dale Steyn', 'Zaheer Khan', 'Ishant Sharma',
+    'Mohammed Shami', 'Mohammed Siraj', 'Trent Boult', 'Kagiso Rabada', 'Josh Hazlewood', 'Pat Cummins', 'Mitchell Starc', 'Shaun Tait', 'Dale Steyn', 'Zaheer Khan', 'Ishant Sharma',
     'Umesh Yadav', 'Sandeep Sharma', 'T Natarajan', 'Varun Chakravarthy', 'Kuldeep Yadav', 'Harshal Patel', 'Arshdeep Singh', 'Avesh Khan', 'Shardul Thakur', 'Deepak Chahar',
     'Lockie Ferguson', 'Jofra Archer', 'Anrich Nortje', 'Morne Morkel', 'Mitchell Johnson', 'Andrew Tye', 'Nathan Coulter-Nile', 'Adam Zampa', 'Imran Tahir', 'Karn Sharma',
     'Prasidh Krishna', 'Mukesh Kumar', 'Mayank Markande', 'Noor Ahmad', 'Matheesha Pathirana', 'Tushar Deshpande', 'Khaleel Ahmed', 'Fazalhaq Farooqi', 'Gerald Coetzee', 'R Sai Kishore',
@@ -44,7 +44,7 @@ const overseasNames = new Set([
   'Herschelle Gibbs', 'Michael Hussey', 'David Miller', 'Lendl Simmons', 'Shaun Marsh', 'Ross Taylor', 'Mahela Jayawardene', 'Hashim Amla', 'Chris Lynn',
   'David Hussey', 'Rilee Rossouw',
   'Kane Williamson', 'Steve Smith', 'Dwayne Smith', 'Travis Head', 'Lasith Malinga', 'Rashid Khan', 'Sunil Narine', 'Trent Boult', 'Kagiso Rabada', 'Pat Cummins',
-  'Mitchell Starc', 'Shaun Tait', 'Dale Steyn', 'Lockie Ferguson', 'Jofra Archer', 'Anrich Nortje', 'Morne Morkel', 'Mitchell Johnson', 'Andrew Tye', 'Adam Zampa',
+  'Mitchell Starc', 'Josh Hazlewood', 'Shaun Tait', 'Dale Steyn', 'Lockie Ferguson', 'Jofra Archer', 'Anrich Nortje', 'Morne Morkel', 'Mitchell Johnson', 'Andrew Tye', 'Adam Zampa',
   'Imran Tahir', 'Matheesha Pathirana', 'Fazalhaq Farooqi', 'Gerald Coetzee', 'Ish Sodhi', 'Tymal Mills', 'Brett Lee', 'Jonny Bairstow', 'Nicholas Pooran', 'Rahmanullah Gurbaz', 'Phil Salt', 'Matthew Wade',
   'Tim Seifert', 'Alex Carey', 'Kumar Sangakkara', 'Kusal Perera', 'Heinrich Klaasen', 'Tristan Stubbs', 'Glenn Phillips', 'Donovan Ferreira', 'Litton Das',
   'Ryan Rickelton', 'Mushfiqur Rahim', 'Tom Banton', 'Josh Inglis', 'Kamran Akmal', 'Andre Russell', 'Kieron Pollard', 'Shane Watson', 'Ben Stokes', 'Chris Morris', 'Glenn Maxwell',
@@ -104,7 +104,7 @@ const roleOverrides = new Map(Object.entries(roleClassifications)
   .flatMap(([role, names]) => names.map((name) => [name, role])))
 
 const ratingOverrides = new Map([
-  ['Virat Kohli', 96], ['Andre Russell', 95], ['Lasith Malinga', 95], ['Jasprit Bumrah', 94], ['AB de Villiers', 94],
+  ['Virat Kohli', 96], ['Andre Russell', 95], ['Lasith Malinga', 95], ['Jasprit Bumrah', 94], ['AB de Villiers', 94], ['Josh Hazlewood', 89],
   ['Vaibhav Sooryavanshi', 93], ['Chris Gayle', 93], ['Rashid Khan', 92], ['Glenn Maxwell', 92], ['Jos Buttler', 91],
   ['Sanath Jayasuriya', 90], ['Sachin Tendulkar', 90], ['Suryakumar Yadav', 90], ['Rishabh Pant', 89], ['Suresh Raina', 89],
   ['Rajat Patidar', 88], ['Shaun Marsh', 88], ['Wanindu Hasaranga', 88], ['Ruturaj Gaikwad', 88], ['Mitchell Starc', 88],
@@ -123,6 +123,116 @@ const ratingOverrides = new Map([
 const playerIdOverrides = new Map([
   ['KS Bharat', 'srikar-bharat'],
 ])
+
+const franchisePlayers = {
+  CSK: [
+    'MS Dhoni', 'Suresh Raina', 'Ruturaj Gaikwad', 'Shivam Dube', 'Ravindra Jadeja', 'Deepak Chahar',
+    'Tushar Deshpande', 'Matheesha Pathirana', 'Michael Hussey', 'Dwayne Bravo', 'Ambati Rayudu',
+    'Murali Vijay', 'Albie Morkel', 'Shadab Jakati', 'Lakshmipathy Balaji', 'Ravichandran Ashwin',
+    'Faf du Plessis', 'Moeen Ali', 'Rachin Ravindra', 'Daryl Mitchell', 'Devon Conway', 'Ajinkya Rahane',
+    'Cheteshwar Pujara', 'Imran Tahir', 'Harbhajan Singh',
+  ],
+  MI: [
+    'Rohit Sharma', 'Jasprit Bumrah', 'Hardik Pandya', 'Suryakumar Yadav', 'Trent Boult', 'Tilak Varma',
+    'Sachin Tendulkar', 'Lasith Malinga', 'Kieron Pollard', 'Kumar Sangakkara', 'Lendl Simmons',
+    'Quinton de Kock', 'Krunal Pandya', 'Irfan Pathan', 'Harbhajan Singh', 'Dwayne Smith',
+    'Mitchell Johnson', 'Andrew Tye', 'Tim David', 'Ryan Rickelton', 'Luke Ronchi',
+  ],
+  RCB: [
+    'Virat Kohli', 'Rajat Patidar', 'Josh Hazlewood', 'AB de Villiers', 'Chris Gayle', 'Faf du Plessis',
+    'Yuzvendra Chahal', 'Mohammed Siraj', 'Glenn Maxwell', 'Dinesh Karthik', 'Anil Kumble',
+    'Zaheer Khan', 'Ross Taylor', 'Daniel Christian', 'Will Jacks', 'Devdutt Padikkal',
+  ],
+  KKR: [
+    'Rinku Singh', 'Varun Chakravarthy', 'Cameron Green', 'Matheesha Pathirana', 'Andre Russell',
+    'Sunil Narine', 'Gautam Gambhir', 'Brendon McCullum', 'Robin Uthappa', 'Eoin Morgan',
+    'Shreyas Iyer', 'Venkatesh Iyer', 'Nitish Rana', 'Pat Cummins', 'Mitchell Starc', 'Morne Morkel',
+    'Ryan ten Doeschate', 'Manvinder Bisla', 'Shakib Al Hasan', 'Phil Salt', 'Rahmanullah Gurbaz',
+    'Angkrish Raghuvanshi', 'Anukul Roy', 'Prasidh Krishna',
+  ],
+  SRH: [
+    'Heinrich Klaasen', 'Pat Cummins', 'Travis Head', 'Abhishek Sharma', 'Ishan Kishan',
+    'David Warner', 'Bhuvneshwar Kumar', 'Kane Williamson', 'Rashid Khan', 'Shikhar Dhawan',
+    'T Natarajan', 'Mohammed Shami', 'Moises Henriques', 'Jonny Bairstow', 'Manish Pandey',
+    'Wriddhiman Saha', 'Siddharth Kaul', 'Mustafizur Rahman', 'Aiden Markram', 'Nitish Kumar Reddy',
+  ],
+  RR: [
+    'Yashasvi Jaiswal', 'Ravindra Jadeja', 'Vaibhav Sooryavanshi', 'Shane Watson', 'Jos Buttler',
+    'Shane Warne', 'Sanju Samson', 'Rahul Dravid', 'Ajinkya Rahane', 'Pravin Tambe', 'S Sreesanth',
+    'Shaun Tait', 'Kevon Cooper', 'James Faulkner', 'Jofra Archer', 'Riyan Parag', 'Dhruv Jurel',
+    'Ravi Bishnoi', 'Sandeep Sharma', 'Swapnil Asnodkar', 'Amit Singh', 'Naman Ojha',
+  ],
+  DC: [
+    'KL Rahul', 'Kuldeep Yadav', 'Mitchell Starc', 'Axar Patel', 'Virender Sehwag', 'Rishabh Pant',
+    'Shikhar Dhawan', 'Prithvi Shaw', 'Ishant Sharma', 'Amit Mishra', 'Morne Morkel', 'Zaheer Khan',
+    'Colin Munro', 'Lalit Yadav', 'Mukesh Kumar', 'Anrich Nortje', 'Jake Fraser-McGurk',
+    'Tristan Stubbs', 'Shreyas Iyer', 'Manoj Tiwary', 'Kevin Pietersen', 'Ashish Nehra',
+  ],
+  PBKS: [
+    'Shreyas Iyer', 'Arshdeep Singh', 'Shaun Marsh', 'Yuvraj Singh', 'Glenn Maxwell', 'David Miller',
+    'Mayank Agarwal', 'KL Rahul', 'Mohammed Shami', 'Prabhsimran Singh', 'Jitesh Sharma',
+    'Shashank Singh', 'Harpreet Brar', 'Rishi Dhawan', 'Azhar Mahmood', 'Mandeep Singh',
+    'Hashim Amla', 'Andrew Tye', 'Sam Curran', 'Jonny Bairstow', 'Sandeep Sharma',
+  ],
+  GT: [
+    'Shubman Gill', 'Rashid Khan', 'Sai Sudharsan', 'Jos Buttler', 'David Miller', 'Mohammed Shami',
+    'Hardik Pandya', 'Wriddhiman Saha', 'Rahul Tewatia', 'Noor Ahmad', 'Vijay Shankar', 'Lockie Ferguson',
+    'Matthew Wade', 'Kagiso Rabada', 'Pradeep Sangwan', 'R Sai Kishore',
+  ],
+  LSG: [
+    'Rishabh Pant', 'Nicholas Pooran', 'Mohammed Shami', 'Marcus Stoinis', 'Avesh Khan',
+    'Quinton de Kock', 'Ravi Bishnoi', 'Deepak Hooda', 'Jason Holder', 'Krunal Pandya',
+    'Ayush Badoni', 'Mohsin Khan', 'Mayank Yadav', 'Mitchell Marsh', 'Kyle Jamieson',
+  ],
+}
+
+const rtmTeamByPlayer = new Map(
+  Object.entries(franchisePlayers).flatMap(([team, names]) => names.map((name) => [name, team])),
+)
+
+;[
+  ['Virat Kohli', 'RCB'], ['Rajat Patidar', 'RCB'], ['Josh Hazlewood', 'RCB'],
+  ['Rohit Sharma', 'MI'], ['Jasprit Bumrah', 'MI'], ['Hardik Pandya', 'MI'],
+  ['Suryakumar Yadav', 'MI'], ['Trent Boult', 'MI'], ['Tilak Varma', 'MI'],
+  ['Ruturaj Gaikwad', 'CSK'], ['Sanju Samson', 'CSK'], ['Shivam Dube', 'CSK'],
+  ['Shubman Gill', 'GT'], ['Rashid Khan', 'GT'], ['Sai Sudharsan', 'GT'], ['Jos Buttler', 'GT'],
+  ['Yashasvi Jaiswal', 'RR'], ['Ravindra Jadeja', 'RR'], ['Vaibhav Sooryavanshi', 'RR'],
+  ['KL Rahul', 'DC'], ['Kuldeep Yadav', 'DC'], ['Mitchell Starc', 'DC'], ['Axar Patel', 'DC'],
+  ['Shreyas Iyer', 'PBKS'], ['Arshdeep Singh', 'PBKS'],
+  ['Rishabh Pant', 'LSG'], ['Nicholas Pooran', 'LSG'], ['Mohammed Shami', 'LSG'],
+  ['Heinrich Klaasen', 'SRH'], ['Pat Cummins', 'SRH'], ['Travis Head', 'SRH'],
+  ['Abhishek Sharma', 'SRH'], ['Ishan Kishan', 'SRH'],
+  ['Rinku Singh', 'KKR'], ['Varun Chakravarthy', 'KKR'], ['Cameron Green', 'KKR'],
+  ['Matheesha Pathirana', 'KKR'],
+  ['Aaron Finch', 'RCB'], ['Steve Smith', 'RR'], ['Rahul Tripathi', 'SRH'], ['Manan Vohra', 'PBKS'],
+  ['Karun Nair', 'DC'], ['Mahela Jayawardene', 'PBKS'], ['Chris Lynn', 'KKR'], ['Saurabh Tiwary', 'MI'],
+  ['David Hussey', 'KKR'], ['Rilee Rossouw', 'DC'], ['Sarfaraz Khan', 'DC'], ['Gurkeerat Singh Mann', 'PBKS'],
+  ['Piyush Chawla', 'KKR'], ['Dale Steyn', 'SRH'], ['Umesh Yadav', 'KKR'], ['Harshal Patel', 'RCB'],
+  ['Shardul Thakur', 'CSK'], ['Nathan Coulter-Nile', 'MI'], ['Adam Zampa', 'RCB'], ['Karn Sharma', 'CSK'],
+  ['Mayank Markande', 'MI'], ['Khaleel Ahmed', 'DC'], ['Fazalhaq Farooqi', 'SRH'], ['Gerald Coetzee', 'MI'],
+  ['Murugan Ashwin', 'PBKS'], ['Varun Aaron', 'RR'], ['Jaydev Unadkat', 'RR'], ['Brett Lee', 'KKR'],
+  ['Praveen Kumar', 'PBKS'], ['Munaf Patel', 'RR'], ['RP Singh', 'DC'], ['Ish Sodhi', 'RR'],
+  ['Tymal Mills', 'RCB'], ['Pragyan Ojha', 'SRH'], ['Basil Thampi', 'SRH'], ['Barinder Sran', 'PBKS'],
+  ['Manpreet Gony', 'CSK'], ['Parthiv Patel', 'MI'], ['Shreevats Goswami', 'SRH'], ['KS Bharat', 'RCB'],
+  ['Anuj Rawat', 'RCB'], ['Abhishek Porel', 'DC'], ['Glenn Phillips', 'SRH'], ['Donovan Ferreira', 'RR'],
+  ['Litton Das', 'KKR'], ['Vishnu Vinod', 'MI'], ['Sheldon Jackson', 'KKR'], ['Kedar Jadhav', 'CSK'],
+  ['Urvil Patel', 'GT'], ['Kamran Akmal', 'RR'], ['Josh Inglis', 'PBKS'], ['Aditya Tare', 'MI'],
+  ['Nitin Saini', 'PBKS'], ['Mark Boucher', 'RCB'], ['Adam Gilchrist', 'PBKS'], ['Yusuf Pathan', 'KKR'],
+  ['Ben Stokes', 'RR'], ['Chris Morris', 'RR'], ['Liam Livingstone', 'PBKS'], ['Washington Sundar', 'RCB'],
+  ['Romario Shepherd', 'SRH'], ['Carlos Brathwaite', 'KKR'], ['James Neesham', 'PBKS'], ['Marco Jansen', 'SRH'],
+  ['Tom Curran', 'DC'], ['Colin de Grandhomme', 'RCB'], ['Shahrukh Khan', 'PBKS'], ['Mahipal Lomror', 'RCB'],
+  ['Krishnappa Gowtham', 'CSK'], ['Thisara Perera', 'SRH'], ['Ben Cutting', 'SRH'], ['Corey Anderson', 'MI'],
+  ['Stuart Binny', 'RR'], ['Jacques Kallis', 'KKR'], ['Darren Sammy', 'SRH'], ['Wayne Parnell', 'RCB'],
+  ['Pawan Negi', 'CSK'], ['Rajat Bhatia', 'KKR'], ['Raj Angad Bawa', 'PBKS'], ['Ramandeep Singh', 'KKR'],
+  ['MS Dhoni', 'CSK'], ['Suresh Raina', 'CSK'],
+  ['Abhinav Mukund', 'CSK'],
+  ['AB de Villiers', 'RCB'], ['Chris Gayle', 'RCB'],
+  ['Sachin Tendulkar', 'MI'], ['Lasith Malinga', 'MI'],
+  ['Andre Russell', 'KKR'], ['Sunil Narine', 'KKR'], ['Gautam Gambhir', 'KKR'],
+  ['David Warner', 'SRH'], ['Bhuvneshwar Kumar', 'SRH'], ['Virender Sehwag', 'DC'],
+  ['Shane Watson', 'RR'], ['Shaun Marsh', 'PBKS'],
+].forEach(([name, team]) => rtmTeamByPlayer.set(name, team))
+rtmTeamByPlayer.delete('Herschelle Gibbs')
 
 // Source: Cricsheet IPL JSON, 2008-2026 archive (CC BY 3.0): https://cricsheet.org/downloads/ipl_json.zip
 // MS Dhoni keeper dismissals: https://www.espncricinfo.com/story/ms-dhoni-s-ipl-career-in-numbers-1563094
@@ -215,6 +325,7 @@ const careerRecords = {
   "Mohammed Siraj": {"matches":125,"runs":117,"ballsFaced":139,"dismissals":12,"highScore":14,"battingAvg":9.75,"strikeRate":84.17,"wickets":128,"runsConceded":3911,"ballsBowled":2672,"economy":8.78,"bowlingAvg":30.55,"keeperDismissals":0,"peakSeason":"2023: 19 Wkts","statsVerified":true},
   "Trent Boult": {"matches":124,"runs":93,"ballsFaced":85,"dismissals":10,"highScore":17,"battingAvg":9.3,"strikeRate":109.41,"wickets":145,"runsConceded":3950,"ballsBowled":2784,"economy":8.51,"bowlingAvg":27.24,"keeperDismissals":0,"peakSeason":"2020/21: 25 Wkts","statsVerified":true},
   "Kagiso Rabada": {"matches":101,"runs":262,"ballsFaced":239,"dismissals":20,"highScore":44,"battingAvg":13.1,"strikeRate":109.62,"wickets":151,"runsConceded":3367,"ballsBowled":2299,"economy":8.79,"bowlingAvg":22.3,"keeperDismissals":0,"peakSeason":"2020/21: 32 Wkts","statsVerified":true},
+  "Josh Hazlewood": {"matches":0,"runs":0,"ballsFaced":0,"dismissals":0,"highScore":0,"battingAvg":null,"strikeRate":null,"wickets":0,"runsConceded":0,"ballsBowled":0,"economy":null,"bowlingAvg":null,"keeperDismissals":0,"peakSeason":"Not verified","statsVerified":false},
   "Pat Cummins": {"matches":80,"runs":642,"ballsFaced":421,"dismissals":33,"highScore":66,"battingAvg":19.45,"strikeRate":152.49,"wickets":87,"runsConceded":2680,"ballsBowled":1809,"economy":8.89,"bowlingAvg":30.8,"keeperDismissals":0,"peakSeason":"2024: 18 Wkts","statsVerified":true},
   "Mitchell Starc": {"matches":58,"runs":111,"ballsFaced":121,"dismissals":12,"highScore":29,"battingAvg":9.25,"strikeRate":91.74,"wickets":76,"runsConceded":1761,"ballsBowled":1196,"economy":8.83,"bowlingAvg":23.17,"keeperDismissals":0,"peakSeason":"2015: 20 Wkts","statsVerified":true},
   "Shaun Tait": {"matches":21,"runs":23,"ballsFaced":26,"dismissals":3,"highScore":11,"battingAvg":7.67,"strikeRate":88.46,"wickets":23,"runsConceded":640,"ballsBowled":473,"economy":8.12,"bowlingAvg":27.83,"keeperDismissals":0,"peakSeason":"2009/10: 10 Wkts","statsVerified":true},
@@ -393,6 +504,7 @@ function makePlayer(name, role, index) {
     id,
     name,
     role: playerRole,
+    rtmTeam: rtmTeamByPlayer.get(name) || null,
     isOverseas: overseas,
     isLegend: legendNames.has(name),
     matches: career.matches,

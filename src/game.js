@@ -16,6 +16,14 @@ function asList(value) {
   return value && typeof value === 'object' ? Object.values(value).filter(Boolean) : []
 }
 
+function normalizeManager(manager) {
+  if (!manager || typeof manager !== 'object') return
+  manager.squad = asList(manager.squad)
+  manager.bids = asRecord(manager.bids)
+  if (manager.rtmRemaining !== 0 && manager.rtmRemaining !== 1) manager.rtmRemaining = 1
+  if (!manager.teamCode && manager.teamId) manager.teamCode = franchiseById(manager.teamId)?.short || null
+}
+
 function getTimerDuration(room) {
   return Number(room?.timerDuration || room?.settings?.timerDuration || DEFAULT_SETTINGS.timerDuration)
 }
@@ -33,20 +41,23 @@ export function normalizeRoomState(room) {
   room.settings.squadSize = room.squadSize
   room.itemIndex = Number.isInteger(Number(room.itemIndex)) ? Number(room.itemIndex) : 0
   room.managers = asRecord(room.managers)
-  Object.values(room.managers).forEach((manager) => {
-    if (!manager || typeof manager !== 'object') return
-    manager.squad = asList(manager.squad)
-    manager.bids = asRecord(manager.bids)
-  })
+  Object.values(room.managers).forEach(normalizeManager)
   room.teams = asRecord(room.teams)
   room.soldTeams = asRecord(room.soldTeams)
   room.soldFranchises = asRecord(room.soldFranchises)
   room.soldPlayers = asRecord(room.soldPlayers)
   room.bids = asRecord(room.bids)
-  room.teamOrder = asList(room.teamOrder)
-  room.teamPool = asList(room.teamPool)
+  const activeTeamIds = new Set(IPL_TEAMS.map((team) => team.id))
+  room.teamOrder = asList(room.teamOrder).filter((teamId) => activeTeamIds.has(teamId))
+  room.teamPool = asList(room.teamPool).filter((teamId) => activeTeamIds.has(teamId))
   if (!room.teamPool.length) room.teamPool = room.teamOrder.length ? [...room.teamOrder] : IPL_TEAMS.map((team) => team.id)
   room.teamOrder = [...room.teamPool]
+  if (room.phase === 'franchises' && !activeTeamIds.has(room.currentTeamId)) {
+    room.currentTeamId = room.teamPool.find((teamId) => !room.teams?.[teamId]) || null
+    room.itemIndex = Math.max(0, room.teamPool.indexOf(room.currentTeamId))
+    room.currentBid = 0.5
+    room.currentBidder = null
+  }
   room.playerPool = asList(room.playerPool)
   room.unsoldPlayers = asList(room.unsoldPlayers)
   room.unsoldPool = asList(room.unsoldPool)
@@ -63,16 +74,19 @@ function shuffle(items, random) {
   return items
 }
 
-function drawRoleBalanced(source, count, random) {
-  const grouped = Object.fromEntries(ROLES.map((role) => [role, []]))
-  source.forEach((player) => grouped[player.role].push(player))
-  Object.values(grouped).forEach((list) => shuffle(list, random))
+function selectMixedByRating(source, count, random) {
+  const tiers = [
+    shuffle(source.filter((player) => player.rating >= 88), random),
+    shuffle(source.filter((player) => player.rating >= 80 && player.rating < 88), random),
+    shuffle(source.filter((player) => player.rating < 80), random),
+  ]
+  const order = [0, 1, 2, 1, 0, 2, 1]
   const selected = []
   while (selected.length < count) {
     let added = false
-    for (const role of ROLES) {
+    for (const tierIndex of order) {
       if (selected.length >= count) break
-      const next = grouped[role].pop()
+      const next = tiers[tierIndex].pop()
       if (next) {
         selected.push(next)
         added = true
@@ -83,87 +97,43 @@ function drawRoleBalanced(source, count, random) {
   return selected
 }
 
-export function getPlayerPool(size, memberCount, random = Math.random) {
+export function getPlayerPool(memberCount, random = Math.random) {
   const players = [...new Map(IPL_PLAYERS.map((player) => [player.id, player])).values()]
   if (!Number.isInteger(memberCount) || memberCount < 1) {
     throw new Error('A valid manager count is required to build the player pool.')
   }
+  const multiplier = Math.max(4, Math.ceil(memberCount * 1.5))
   const minimumIndianPerRole = memberCount + 1
-  const minimumIndianCount = ROLES.length * minimumIndianPerRole
-  const targetIndianCount = Math.max(minimumIndianCount, Math.round(size * 0.65))
-  const targetOverseasCount = size - targetIndianCount
-  if (!Number.isInteger(size) || size < minimumIndianCount || size > players.length) {
-    throw new Error(`Cannot build a ${size}-player pool with at least ${minimumIndianPerRole} Indian players in each role.`)
-  }
+  const selected = []
 
-  const groupedIndian = Object.fromEntries(ROLES.map((role) => [role, []]))
-  players.filter((player) => !player.isOverseas).forEach((player) => groupedIndian[player.role].push(player))
   for (const role of ROLES) {
-    if (groupedIndian[role].length < minimumIndianPerRole) {
+    const roleCount = role === 'BAT' || role === 'BOWL'
+      ? 4 * multiplier
+      : role === 'AR' ? 2 * multiplier : multiplier
+    const rolePlayers = players.filter((player) => player.role === role)
+    const indianPlayers = rolePlayers.filter((player) => !player.isOverseas)
+    const overseasPlayers = rolePlayers.filter((player) => player.isOverseas)
+    if (indianPlayers.length < minimumIndianPerRole) {
       throw new Error(`The player catalog has fewer than ${minimumIndianPerRole} Indian ${role} players.`)
     }
+    const overseasCount = Math.min(
+      roleCount - minimumIndianPerRole,
+      Math.round(roleCount * 0.35),
+      overseasPlayers.length,
+    )
+    const indianCount = roleCount - overseasCount
+    if (indianPlayers.length < indianCount) {
+      throw new Error(`The player catalog cannot fill the requested ${role} pool.`)
+    }
+    selected.push(
+      ...selectMixedByRating(indianPlayers, indianCount, random),
+      ...selectMixedByRating(overseasPlayers, overseasCount, random),
+    )
   }
-
-  const indianPlayers = players.filter((player) => !player.isOverseas)
-  const overseasPlayers = players.filter((player) => player.isOverseas)
-  if (targetIndianCount > indianPlayers.length || targetOverseasCount > overseasPlayers.length) {
-    throw new Error('The player catalog cannot meet the requested Indian/overseas pool balance.')
+  if (selected.length !== 11 * multiplier) {
+    throw new Error('The player catalog cannot fill the requested proportional auction pool.')
   }
-
-  const legendPool = players.filter((player) => player.isLegend)
-  const requiredLegends = Math.ceil(legendPool.length / 2)
-  const selected = []
-  const selectedIds = new Set()
-  for (const role of ROLES) {
-    const rolePlayers = shuffle([...groupedIndian[role]], random)
-    const roleLegends = rolePlayers.filter((player) => player.isLegend)
-    const roleOthers = rolePlayers.filter((player) => !player.isLegend)
-    const roleSelection = [...roleLegends, ...roleOthers].slice(0, minimumIndianPerRole)
-    selected.push(...roleSelection)
-    roleSelection.forEach((player) => selectedIds.add(player.id))
-  }
-
-  const selectedLegendCount = () => selected.filter((player) => player.isLegend).length
-  let legendSlotsNeeded = Math.max(0, requiredLegends - selectedLegendCount())
-  const remainingOverseasLegends = overseasPlayers.filter((player) => player.isLegend)
-  const additionalOverseasLegends = drawRoleBalanced(
-    remainingOverseasLegends,
-    Math.min(legendSlotsNeeded, targetOverseasCount, remainingOverseasLegends.length),
-    random,
-  )
-  selected.push(...additionalOverseasLegends)
-  additionalOverseasLegends.forEach((player) => selectedIds.add(player.id))
-  legendSlotsNeeded -= additionalOverseasLegends.length
-
-  const remainingIndianSlots = targetIndianCount - selected.filter((player) => !player.isOverseas).length
-  const remainingIndianLegends = indianPlayers.filter((player) => player.isLegend && !selectedIds.has(player.id))
-  const additionalIndianLegends = drawRoleBalanced(
-    remainingIndianLegends,
-    Math.min(legendSlotsNeeded, remainingIndianSlots, remainingIndianLegends.length),
-    random,
-  )
-  selected.push(...additionalIndianLegends)
-  additionalIndianLegends.forEach((player) => selectedIds.add(player.id))
-  legendSlotsNeeded -= additionalIndianLegends.length
-
-  const remainingIndian = drawRoleBalanced(
-    indianPlayers.filter((player) => !selectedIds.has(player.id)),
-    targetIndianCount - selected.filter((player) => !player.isOverseas).length,
-    random,
-  )
-  const remainingOverseas = drawRoleBalanced(
-    overseasPlayers.filter((player) => !selectedIds.has(player.id)),
-    targetOverseasCount - selected.filter((player) => player.isOverseas).length,
-    random,
-  )
-  if (
-    legendSlotsNeeded > 0
-    || selectedLegendCount() < requiredLegends
-    || selected.length + remainingIndian.length + remainingOverseas.length !== size
-  ) {
-    throw new Error(`The player catalog cannot fill the requested ${size}-player pool.`)
-  }
-  return shuffle([...selected, ...remainingIndian, ...remainingOverseas], random).map((player) => player.id)
+  return shuffle(selected, random).map((player) => player.id)
 }
 
 export function managerSquad(manager) {
@@ -203,6 +173,7 @@ export function maxPlayerBid(manager, player, squadSize) {
 export function canManagerBid(room, managerId, now = Date.now()) {
   const manager = room?.managers?.[managerId]
   if (!manager || !room || !room.bidEndsAt || room.bidEndsAt <= now) return false
+  if (room.rtmPhase) return false
   if (room.phase === 'franchises') return !manager.teamId && room.currentBidder !== managerId && manager.purse >= room.currentBid + 0.5
   if (!['players', 'unsold'].includes(room.phase) || !room.currentPlayerId || room.currentBidder === managerId) return false
   const player = PLAYER_BY_ID[room.currentPlayerId]
@@ -217,10 +188,9 @@ function openNextPlayer(room, nextIndex, now, pool = room.playerPool) {
   room.currentBid = playerId ? PLAYER_BY_ID[playerId]?.basePrice || 0.5 : 0
   room.currentBidder = null
   room.bidEndsAt = playerId ? now + getTimerDuration(room) * 1000 : null
-}
-
-function auctionPoolSize(room) {
-  return (getSquadSize(room) + 4) * Object.keys(room.managers).length
+  room.rtmPhase = null
+  room.rtmOwnerId = null
+  room.rtmOriginalBidder = null
 }
 
 export function startPlayersPhase(room, now = Date.now()) {
@@ -228,11 +198,14 @@ export function startPlayersPhase(room, now = Date.now()) {
   room.phase = 'players'
   room.unsoldRoundStartsAt = null
   room.resultsAvailableAt = null
-  if (!room.playerPool.length) room.playerPool = getPlayerPool(auctionPoolSize(room), Object.keys(room.managers).length)
+  if (!room.playerPool.length) room.playerPool = getPlayerPool(Object.keys(room.managers).length)
   room.itemIndex = 0
   room.currentPlayerId = room.playerPool[0] || null
   room.currentBid = room.currentPlayerId ? PLAYER_BY_ID[room.currentPlayerId]?.basePrice || 0.5 : 0
   room.currentBidder = null
+  room.rtmPhase = null
+  room.rtmOwnerId = null
+  room.rtmOriginalBidder = null
   room.bidEndsAt = room.currentPlayerId ? now + getTimerDuration(room) * 1000 : null
 }
 
@@ -264,6 +237,9 @@ function startUnsoldRound(room, now) {
   room.currentBidder = null
   room.unsoldRoundStartsAt = now + 3500
   room.bidEndsAt = null
+  room.rtmPhase = null
+  room.rtmOwnerId = null
+  room.rtmOriginalBidder = null
 }
 
 function startResultsTransition(room, now) {
@@ -272,12 +248,75 @@ function startResultsTransition(room, now) {
   room.currentBidder = null
   room.bidEndsAt = null
   room.unsoldRoundStartsAt = null
+  room.rtmPhase = null
+  room.rtmOwnerId = null
+  room.rtmOriginalBidder = null
   room.resultsAvailableAt = now + 2000
+}
+
+function rtmManagerCanTakePlayer(manager, player, bid, squadSize, requireCard = true) {
+  if (!manager || (requireCard && manager.rtmRemaining !== 1) || Number(manager.purse || 0) < bid) return false
+  const squad = managerSquad(manager)
+  if (squad.length >= squadSize) return false
+  if (player.isOverseas && squad.filter(({ player: owned }) => owned.isOverseas).length >= 4) return false
+  return true
+}
+
+function openNextAfterPlayer(room, now, isUnsoldRound) {
+  const allFull = Object.values(room.managers).every((manager) => asList(manager.squad).length >= room.squadSize)
+  const nextIndex = room.itemIndex + 1
+  const activePool = isUnsoldRound ? room.unsoldPool : room.playerPool
+  if (allFull || nextIndex >= activePool.length) {
+    if (!isUnsoldRound && !allFull && room.unsoldPlayers.length > 0) {
+      startUnsoldRound(room, now)
+      return
+    }
+    startResultsTransition(room, now)
+    return
+  }
+  openNextPlayer(room, nextIndex, now, activePool)
+}
+
+function closePlayerAuction(room, now, winnerId, price, isRtmResolved = false) {
+  const isUnsoldRound = room.phase === 'unsold'
+  const player = PLAYER_BY_ID[room.currentPlayerId]
+  const winner = room.managers[winnerId]
+  const canSell = winner && player && (
+    isRtmResolved
+      ? rtmManagerCanTakePlayer(winner, player, price, room.squadSize, false)
+      : maxPlayerBid(winner, player, room.squadSize) >= price
+  )
+  room.currentBidder = canSell ? winnerId : null
+  room.currentBid = price
+  room.rtmPhase = null
+  room.rtmOwnerId = null
+  room.rtmOriginalBidder = null
+  if (canSell) {
+    winner.purse = Number((Number(winner.purse || 0) - price).toFixed(2))
+    winner.squad = [...asList(winner.squad), { playerId: player.id, price }]
+    setAuctionEvent(room, now, true)
+  } else {
+    setAuctionEvent(room, now, false)
+    if (!isUnsoldRound && room.currentPlayerId && !room.unsoldPlayers.includes(room.currentPlayerId)) {
+      room.unsoldPlayers.push(room.currentPlayerId)
+    }
+  }
+  openNextAfterPlayer(room, now, isUnsoldRound)
 }
 
 export function advanceAuction(room, now = Date.now()) {
   normalizeRoomState(room)
   if (!['franchises', 'players', 'unsold'].includes(room.phase)) return
+
+  if (room.rtmPhase === 'COUNTER') {
+    room.rtmPhase = 'MATCH'
+    room.bidEndsAt = now + 6000
+    return
+  }
+  if (room.rtmPhase === 'OFFER' || room.rtmPhase === 'MATCH') {
+    closePlayerAuction(room, now, room.rtmOriginalBidder, room.currentBid, room.rtmPhase === 'MATCH')
+    return
+  }
 
   const currentManager = room.managers[room.currentBidder]
   const currentPlayer = PLAYER_BY_ID[room.currentPlayerId]
@@ -286,12 +325,14 @@ export function advanceAuction(room, now = Date.now()) {
   const canSellPlayer = ['players', 'unsold'].includes(room.phase)
     && Boolean(currentManager && currentPlayer && maxPlayerBid(currentManager, currentPlayer, room.squadSize) >= room.currentBid)
   const sold = room.phase === 'franchises' ? canSellFranchise : canSellPlayer
-  setAuctionEvent(room, now, sold)
 
   if (room.phase === 'franchises') {
+    setAuctionEvent(room, now, sold)
     if (canSellFranchise) {
       currentManager.purse = Number((Number(currentManager.purse || 0) - room.currentBid).toFixed(2))
       currentManager.teamId = room.currentTeamId
+      currentManager.teamCode = franchiseById(room.currentTeamId)?.short || null
+      currentManager.teamPrice = room.currentBid
       room.teams[room.currentTeamId] = { ownerId: room.currentBidder, price: room.currentBid }
     }
     const allHaveTeams = Object.values(room.managers).every((manager) => manager.teamId)
@@ -309,6 +350,21 @@ export function advanceAuction(room, now = Date.now()) {
   }
 
   const isUnsoldRound = room.phase === 'unsold'
+  if (canSellPlayer && currentPlayer.rtmTeam) {
+    const rtmOwner = Object.entries(room.managers).find(([id, candidate]) => (
+      id !== room.currentBidder
+      && candidate.teamCode === currentPlayer.rtmTeam
+      && rtmManagerCanTakePlayer(candidate, currentPlayer, room.currentBid, room.squadSize)
+    ))
+    if (rtmOwner) {
+      room.rtmPhase = 'OFFER'
+      room.rtmOwnerId = rtmOwner[0]
+      room.rtmOriginalBidder = room.currentBidder
+      room.bidEndsAt = now + 6000
+      return
+    }
+  }
+  setAuctionEvent(room, now, sold)
   if (canSellPlayer) {
     currentManager.purse = Number((Number(currentManager.purse || 0) - room.currentBid).toFixed(2))
     currentManager.squad = [...asList(currentManager.squad), { playerId: currentPlayer.id, price: room.currentBid }]
@@ -316,82 +372,154 @@ export function advanceAuction(room, now = Date.now()) {
     room.unsoldPlayers.push(room.currentPlayerId)
   }
 
-  const allFull = Object.values(room.managers).every((manager) => asList(manager.squad).length >= room.squadSize)
-  const nextIndex = room.itemIndex + 1
-  const activePool = isUnsoldRound ? room.unsoldPool : room.playerPool
-  if (allFull || nextIndex >= activePool.length) {
-    if (!isUnsoldRound && !allFull && room.unsoldPlayers.length > 0) {
-      startUnsoldRound(room, now)
-      return
-    }
-    startResultsTransition(room, now)
-    return
-  }
-  openNextPlayer(room, nextIndex, now, activePool)
+  openNextAfterPlayer(room, now, isUnsoldRound)
 }
 
-function selectPlayingXI(manager, squadSize) {
-  const players = managerSquad(manager).map((entry) => ({ ...entry.player, price: entry.price }))
-  const overseasLimit = squadSize <= 5 ? 2 : 4
-  const selected = []
-  const overseasCount = () => selected.filter((player) => player.isOverseas).length
-  const takeBest = (filter) => {
-    const candidate = players
-      .filter((player) => !selected.some((item) => item.id === player.id) && filter(player))
-      .sort((a, b) => b.rating - a.rating)[0]
-    if (candidate && (!candidate.isOverseas || overseasCount() < overseasLimit)) selected.push(candidate)
+export function applyRtmAction(room, managerId, action, increment = 0, now = Date.now()) {
+  normalizeRoomState(room)
+  const player = PLAYER_BY_ID[room.currentPlayerId]
+  const owner = room.managers[room.rtmOwnerId]
+  const originalBidder = room.managers[room.rtmOriginalBidder]
+  if (!player || !room.bidEndsAt || room.bidEndsAt <= now) return false
+
+  if (action === 'claim') {
+    if (
+      room.rtmPhase !== 'OFFER'
+      || room.rtmOwnerId !== managerId
+      || owner?.teamCode !== player.rtmTeam
+      || !rtmManagerCanTakePlayer(owner, player, room.currentBid, room.squadSize)
+    ) return false
+    room.rtmPhase = 'COUNTER'
+    room.bidEndsAt = now + 6000
+    return true
   }
-  ROLES.forEach((role) => takeBest((player) => player.role === role))
-  players.sort((a, b) => b.rating - a.rating)
-  for (const player of players) {
+
+  if (action === 'counter') {
+    if (
+      room.rtmPhase !== 'COUNTER'
+      || room.rtmOriginalBidder !== managerId
+      || ![0, 1, 2, 5].includes(increment)
+      || !originalBidder
+    ) return false
+    const nextBid = Number((Number(room.currentBid || 0) + increment).toFixed(2))
+    if (nextBid > Number(originalBidder.purse || 0)) return false
+    room.currentBid = nextBid
+    room.rtmPhase = 'MATCH'
+    room.bidEndsAt = now + 6000
+    return true
+  }
+
+  if (action === 'match') {
+    if (
+      room.rtmPhase !== 'MATCH'
+      || room.rtmOwnerId !== managerId
+      || owner?.teamCode !== player.rtmTeam
+      || owner.rtmRemaining !== 1
+      || !rtmManagerCanTakePlayer(owner, player, room.currentBid, room.squadSize)
+    ) return false
+    owner.rtmRemaining = 0
+    closePlayerAuction(room, now, managerId, room.currentBid, true)
+    return true
+  }
+
+  if (action === 'pass') {
+    if (room.rtmPhase !== 'MATCH' || room.rtmOwnerId !== managerId) return false
+    closePlayerAuction(room, now, room.rtmOriginalBidder, room.currentBid, true)
+    return true
+  }
+
+  return false
+}
+
+function selectPlayingXI(manager) {
+  const selected = []
+  for (const player of managerSquad(manager)
+    .map((entry) => ({ ...entry.player, price: entry.price }))
+    .sort((a, b) => b.rating - a.rating)) {
     if (selected.length >= 11) break
-    if (!selected.some((item) => item.id === player.id) && (!player.isOverseas || overseasCount() < overseasLimit)) selected.push(player)
+    if (player.isOverseas && selected.filter((item) => item.isOverseas).length >= 4) continue
+    selected.push(player)
   }
   return selected
 }
 
-export function scoreManager(manager, squadSize = DEFAULT_SETTINGS.squadSize) {
-  const xi = selectPlayingXI(manager, squadSize)
+export function scoreManager(manager) {
+  const xi = selectPlayingXI(manager)
   const squad = managerSquad(manager)
-  const roleSet = new Set(xi.map((player) => player.role))
-  const missingRoles = ROLES.filter((role) => !roleSet.has(role))
-  const playerRatingScore = Number(Math.min(
-    70,
-    xi.reduce((sum, player) => sum + Number(player.rating || 0), 0) / Math.max(1, squadSize) * 0.7,
-  ).toFixed(2))
-  const bowlers = xi.filter((player) => player.role === 'BOWL' || player.role === 'AR').length
-  const overseasLimit = squadSize <= 5 ? 2 : 4
+  const roleCounts = Object.fromEntries(ROLES.map((role) => [role, xi.filter((player) => player.role === role).length]))
+  const missingRoles = ROLES.filter((role) => roleCounts[role] === 0)
+  const xiAverageRating = xi.length
+    ? xi.reduce((sum, player) => sum + Number(player.rating || 0), 0) / xi.length
+    : 0
+  const playerRatingScore = Number((xiAverageRating * 0.7).toFixed(2))
+  const overseasLimit = 4
   const overseasCount = squad.filter(({ player }) => player.isOverseas).length
-  const balanceScore = (missingRoles.length === 0 ? 12 : 0)
-    + (bowlers >= 4 ? 6 : 0)
-    + (squad.length >= squadSize ? 4 : 0)
-    + (overseasCount <= overseasLimit ? 3 : 0)
+  const roleDeviation = Math.abs(roleCounts.BAT - 4)
+    + Math.abs(roleCounts.BOWL - 4)
+    + Math.abs(roleCounts.AR - 2)
+    + Math.abs(roleCounts.WK - 1)
+  const balanceScore = Number(Math.max(0, Math.min(
+    25,
+    25
+      - roleDeviation * 2.5
+      - (roleCounts.WK === 0 || roleCounts.AR === 0 ? 4 : 0)
+      - Math.max(0, 11 - xi.length) * 5
+      - Math.max(0, overseasCount - overseasLimit) * 6,
+  )).toFixed(2))
+  const totalSpent = Number(manager.teamPrice || 0)
+    + squad.reduce((sum, { price }) => sum + Number(price || 0), 0)
+  const averageSpendPerPlayer = totalSpent / Math.max(1, squad.length + (manager.teamPrice ? 1 : 0))
+  const auctionEfficiencyScore = Number(Math.max(0, Math.min(
+    5,
+    xiAverageRating / Math.max(1, averageSpendPerPlayer) / 20 * 5,
+  )).toFixed(2))
   const bestSteal = squad
     .map(({ player, price }) => ({ player, price, value: player.rating / Math.max(0.5, price) }))
     .sort((a, b) => b.value - a.value)[0]
   const mvp = [...xi].sort((a, b) => (b.rating + b.runs / 1000 + b.wickets / 30) - (a.rating + a.runs / 1000 + a.wickets / 30))[0]
-  const franchiseLegacyBonus = Math.min(5, franchiseById(manager.teamId)?.titles || 0)
-  const total = Number((playerRatingScore + balanceScore + franchiseLegacyBonus).toFixed(2))
+  const marqueeRatings = squad.map(({ player }) => Number(player.rating || 0)).sort((a, b) => b - a)
+  const total = Number((playerRatingScore + balanceScore + auctionEfficiencyScore).toFixed(2))
   return {
     xi,
+    xiAverageRating,
     missingRoles,
     playerRatingScore,
     balanceScore,
-    franchiseLegacyBonus,
+    auctionEfficiencyScore,
+    marqueeRatings,
+    remainingPurse: Number(manager.purse || 0),
     total,
     bestSteal,
     mvp,
-    bowlers,
   }
 }
 
+function compareStarPower(a, b) {
+  for (let index = 0; index < Math.max(a.score.marqueeRatings.length, b.score.marqueeRatings.length, 2); index += 1) {
+    const ratingDifference = Number(b.score.marqueeRatings[index] || 0) - Number(a.score.marqueeRatings[index] || 0)
+    if (ratingDifference) return ratingDifference
+  }
+  return b.score.remainingPurse - a.score.remainingPurse
+}
+
 export function getLeaderboard(room) {
-  const squadSize = getSquadSize(room)
-  return Object.entries(room.managers || {})
-    .map(([id, manager]) => ({ id, manager, score: scoreManager(manager, squadSize) }))
-    .sort((a, b) => b.score.total - a.score.total
+  const ranked = Object.entries(room.managers || {})
+    .map(([id, manager]) => ({ id, manager, score: scoreManager(manager) }))
+    .sort((a, b) => b.score.total - a.score.total)
+  const leaderboard = []
+  while (ranked.length) {
+    const leadingScore = ranked[0].score.total
+    const closeScores = ranked.filter((entry) => leadingScore - entry.score.total <= 0.5)
+    closeScores.sort((a, b) => compareStarPower(a, b)
       || a.manager.name.localeCompare(b.manager.name)
       || a.id.localeCompare(b.id))
+    leaderboard.push(...closeScores)
+    const closeIds = new Set(closeScores.map((entry) => entry.id))
+    for (let index = ranked.length - 1; index >= 0; index -= 1) {
+      if (closeIds.has(ranked[index].id)) ranked.splice(index, 1)
+    }
+  }
+  return leaderboard
 }
 
 export function franchiseById(id) {
