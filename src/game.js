@@ -123,27 +123,25 @@ function shuffle(items, random) {
   return items
 }
 
-function selectMixedByRating(source, count, random) {
+function selectTwoTierByRole(rolePlayers, count, random) {
+  const primary = rolePlayers
+    .filter((player) => !player.isReserve && player.rating >= 80)
+    .sort((a, b) => b.rating - a.rating)
+  const reserve = rolePlayers
+    .filter((player) => player.isReserve || player.rating < 80)
+    .sort((a, b) => b.rating - a.rating)
+
+  const selected = primary.length >= count
+    ? primary.slice(0, count)
+    : [...primary, ...reserve.slice(0, count - primary.length)]
+
   const tiers = [
-    shuffle(source.filter((player) => player.rating >= 88), random),
-    shuffle(source.filter((player) => player.rating >= 80 && player.rating < 88), random),
-    shuffle(source.filter((player) => player.rating < 80), random),
+    shuffle(selected.filter((player) => player.rating >= 91), random),
+    shuffle(selected.filter((player) => player.rating >= 87 && player.rating < 91), random),
+    shuffle(selected.filter((player) => player.rating >= 83 && player.rating < 87), random),
+    shuffle(selected.filter((player) => player.rating < 83), random),
   ]
-  const order = [0, 1, 2, 1, 0, 2, 1]
-  const selected = []
-  while (selected.length < count) {
-    let added = false
-    for (const tierIndex of order) {
-      if (selected.length >= count) break
-      const next = tiers[tierIndex].pop()
-      if (next) {
-        selected.push(next)
-        added = true
-      }
-    }
-    if (!added) break
-  }
-  return selected
+  return tiers.flat()
 }
 
 export function getPlayerPool(memberCount, squadSize, random = Math.random) {
@@ -153,30 +151,15 @@ export function getPlayerPool(memberCount, squadSize, random = Math.random) {
   }
   const rules = getSquadSizeRules(squadSize)
   const multiplier = Math.max(2, Math.ceil(memberCount * 1.4))
-  const minimumIndianPerRole = memberCount + 1
   const selected = []
 
   for (const role of ROLES) {
     const roleCount = rules.roleRatio[role] * multiplier
     const rolePlayers = players.filter((player) => player.role === role)
-    const indianPlayers = rolePlayers.filter((player) => !player.isOverseas)
-    const overseasPlayers = rolePlayers.filter((player) => player.isOverseas)
-    if (indianPlayers.length < minimumIndianPerRole) {
-      throw new Error(`The player catalog has fewer than ${minimumIndianPerRole} Indian ${role} players.`)
-    }
-    const overseasCount = Math.min(
-      roleCount - minimumIndianPerRole,
-      Math.round(roleCount * 0.35),
-      overseasPlayers.length,
-    )
-    const indianCount = roleCount - overseasCount
-    if (indianPlayers.length < indianCount) {
+    if (rolePlayers.length < roleCount) {
       throw new Error(`The player catalog cannot fill the requested ${role} pool.`)
     }
-    selected.push(
-      ...selectMixedByRating(indianPlayers, indianCount, random),
-      ...selectMixedByRating(overseasPlayers, overseasCount, random),
-    )
+    selected.push(...selectTwoTierByRole(rolePlayers, roleCount, random))
   }
   const expectedPoolSize = ROLES.reduce((total, role) => total + rules.roleRatio[role], 0) * multiplier
   if (selected.length !== expectedPoolSize) {
@@ -548,7 +531,7 @@ export function scoreManager(manager, squadSize = DEFAULT_SETTINGS.squadSize) {
 }
 
 function compareStarPower(a, b) {
-  for (let index = 0; index < Math.max(a.score.marqueeRatings.length, b.score.marqueeRatings.length, 2); index += 1) {
+  for (let index = 0; index < 2; index += 1) {
     const ratingDifference = Number(b.score.marqueeRatings[index] || 0) - Number(a.score.marqueeRatings[index] || 0)
     if (ratingDifference) return ratingDifference
   }
@@ -563,7 +546,7 @@ export function getLeaderboard(room) {
   const leaderboard = []
   while (ranked.length) {
     const leadingScore = ranked[0].score.total
-    const closeScores = ranked.filter((entry) => leadingScore - entry.score.total <= 0.5)
+    const closeScores = ranked.filter((entry) => Math.abs(leadingScore - entry.score.total) < 0.001)
     closeScores.sort((a, b) => compareStarPower(a, b)
       || a.manager.name.localeCompare(b.manager.name)
       || a.id.localeCompare(b.id))

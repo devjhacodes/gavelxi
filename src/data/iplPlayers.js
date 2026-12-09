@@ -18,7 +18,7 @@ const groups = {
     'Mohammed Shami', 'Mohammed Siraj', 'Trent Boult', 'Kagiso Rabada', 'Josh Hazlewood', 'Pat Cummins', 'Mitchell Starc', 'Shaun Tait', 'Dale Steyn', 'Zaheer Khan', 'Ishant Sharma',
     'Umesh Yadav', 'Sandeep Sharma', 'T Natarajan', 'Varun Chakravarthy', 'Kuldeep Yadav', 'Harshal Patel', 'Arshdeep Singh', 'Avesh Khan', 'Shardul Thakur', 'Deepak Chahar',
     'Lockie Ferguson', 'Jofra Archer', 'Anrich Nortje', 'Morne Morkel', 'Mitchell Johnson', 'Andrew Tye', 'Nathan Coulter-Nile', 'Adam Zampa', 'Imran Tahir', 'Karn Sharma',
-    'Prasidh Krishna', 'Mukesh Kumar', 'Mayank Markande', 'Noor Ahmad', 'Matheesha Pathirana', 'Tushar Deshpande', 'Khaleel Ahmed', 'Fazalhaq Farooqi', 'Gerald Coetzee', 'R Sai Kishore',
+    'Prasidh Krishna', 'Mukesh Kumar', 'Mayank Markande', 'Noor Ahmad', 'Matheesha Pathirana', 'Tushar Deshpande', 'Khaleel Ahmed', 'Fazalhaq Farooqi', 'Gerald Coetzee', 'R Sai Kishore', 'Ravi Bishnoi',
     'Pravin Tambe', 'S Sreesanth', 'Murugan Ashwin', 'Varun Aaron', 'Jaydev Unadkat',
     'Brett Lee', 'Ashish Nehra', 'Praveen Kumar', 'Munaf Patel', 'Anil Kumble', 'RP Singh', 'Lakshmipathy Balaji', 'Shadab Jakati', 'Amit Singh', 'Ish Sodhi', 'Tymal Mills',
     'Shane Warne', 'Pragyan Ojha', 'Siddharth Kaul', 'Basil Thampi', 'Barinder Sran', 'Manpreet Gony', 'Pradeep Sangwan',
@@ -38,7 +38,7 @@ const groups = {
     'Sunil Narine', 'Chris Morris', 'Glenn Maxwell', 'Dwayne Bravo', 'Rashid Khan', 'Cameron Green', 'Marcus Stoinis', 'Liam Livingstone', 'Sam Curran', 'Washington Sundar',
     'Vijay Shankar', 'Krunal Pandya', 'Shakib Al Hasan', 'Moeen Ali', 'Jason Holder', 'Daniel Christian', 'Shivam Dube', 'Nitish Kumar Reddy', 'Abhishek Sharma', 'Riyan Parag',
     'Rahul Tewatia', 'Romario Shepherd', 'Aiden Markram', 'Venkatesh Iyer', 'Deepak Hooda', 'Mitchell Marsh', 'Carlos Brathwaite', 'James Neesham', 'Marco Jansen', 'Daryl Mitchell',
-    'Rachin Ravindra', 'Kyle Jamieson', 'Tom Curran', 'Colin de Grandhomme', 'Shahrukh Khan', 'Harpreet Brar', 'Lalit Yadav', 'Mahipal Lomror', 'Krishnappa Gowtham', 'Glenn Phillips',
+    'Rachin Ravindra', 'Kyle Jamieson', 'Tom Curran', 'Colin de Grandhomme', 'Shahrukh Khan', 'Harpreet Brar', 'Lalit Yadav', 'Mahipal Lomror', 'Krishnappa Gowtham', 'Glenn Phillips', 'Wanindu Hasaranga',
     'Thisara Perera', 'Moises Henriques', 'Ben Cutting', 'Corey Anderson', 'Stuart Binny',
     'Jacques Kallis', 'Albie Morkel', 'Azhar Mahmood', 'Ryan ten Doeschate', 'Kevon Cooper', 'Darren Sammy', 'Wayne Parnell', 'Grant Elliott', 'Colin Munro', 'Pawan Negi',
     'Rishi Dhawan', 'Rajat Bhatia', 'Anukul Roy', 'Raj Angad Bawa', 'Ramandeep Singh',
@@ -125,6 +125,22 @@ const ratingOverrides = new Map([
   ['Ravindra Jadeja', 89], ['Shubman Gill', 88], ['Sanju Samson', 88], ['Yashasvi Jaiswal', 88], ['Kagiso Rabada', 88],
   ['Pat Cummins', 88], ['Mohammed Shami', 88], ['Kuldeep Yadav', 87], ['Arshdeep Singh', 87], ['Abhishek Sharma', 86],
   ['Phil Salt', 86], ['Harshal Patel', 85], ['Matheesha Pathirana', 85],
+  ['Rohit Sharma', 92], ['Suryakumar Yadav', 92], ['Shubman Gill', 91], ['Yashasvi Jaiswal', 91],
+  ['Ruturaj Gaikwad', 90], ['Sai Sudharsan', 90], ['Tilak Varma', 88], ['Rinku Singh', 87],
+  ['Prabhsimran Singh', 86], ['Riyan Parag', 86], ['Shreyas Iyer', 89], ['KL Rahul', 91],
+  ['Rishabh Pant', 90], ['Sanju Samson', 89], ['Ishan Kishan', 88], ['Heinrich Klaasen', 91],
+  ['Nicholas Pooran', 91], ['Travis Head', 90], ['David Miller', 88], ['Tristan Stubbs', 87],
+  ['Axar Patel', 89], ['Sunil Narine', 93], ['Cameron Green', 88], ['Krunal Pandya', 87],
+  ['Marcus Stoinis', 87], ['Mitchell Marsh', 88], ['Liam Livingstone', 86], ['Nitish Kumar Reddy', 86],
+  ['Shivam Dube', 86], ['Washington Sundar', 86], ['Mitchell Starc', 90], ['Pat Cummins', 90],
+  ['Kagiso Rabada', 90], ['Jofra Archer', 89], ['Trent Boult', 90], ['Arshdeep Singh', 88],
+  ['Mohammed Shami', 89], ['Mohammed Siraj', 87], ['Kuldeep Yadav', 89], ['Yuzvendra Chahal', 88],
+  ['Varun Chakravarthy', 89], ['Bhuvneshwar Kumar', 89], ['Josh Hazlewood', 90],
+  ['Ravi Bishnoi', 87], ['Noor Ahmad', 87], ['Wanindu Hasaranga', 88], ['Rajat Patidar', 88],
+  ['MS Dhoni', 94], ['Suresh Raina', 91], ['Sachin Tendulkar', 92], ['David Warner', 93],
+  ['Virender Sehwag', 88], ['Shane Watson', 90], ['Dwayne Bravo', 89], ['Kieron Pollard', 90],
+  ['Dale Steyn', 92], ['Yuvraj Singh', 89], ['Harbhajan Singh', 88], ['Zaheer Khan', 87],
+  ['Gautam Gambhir', 88],
 ])
 
 const playerIdOverrides = new Map([
@@ -344,7 +360,7 @@ const careerRecords = {
   "Mohammed Siraj": {"matches":125,"runs":117,"ballsFaced":139,"dismissals":12,"highScore":14,"battingAvg":9.75,"strikeRate":84.17,"wickets":128,"runsConceded":3911,"ballsBowled":2672,"economy":8.78,"bowlingAvg":30.55,"keeperDismissals":0,"peakSeason":"2023: 19 Wkts","statsVerified":true},
   "Trent Boult": {"matches":124,"runs":93,"ballsFaced":85,"dismissals":10,"highScore":17,"battingAvg":9.3,"strikeRate":109.41,"wickets":145,"runsConceded":3950,"ballsBowled":2784,"economy":8.51,"bowlingAvg":27.24,"keeperDismissals":0,"peakSeason":"2020/21: 25 Wkts","statsVerified":true},
   "Kagiso Rabada": {"matches":101,"runs":262,"ballsFaced":239,"dismissals":20,"highScore":44,"battingAvg":13.1,"strikeRate":109.62,"wickets":151,"runsConceded":3367,"ballsBowled":2299,"economy":8.79,"bowlingAvg":22.3,"keeperDismissals":0,"peakSeason":"2020/21: 32 Wkts","statsVerified":true},
-  "Josh Hazlewood": {"matches":0,"runs":0,"ballsFaced":0,"dismissals":0,"highScore":0,"battingAvg":null,"strikeRate":null,"wickets":0,"runsConceded":0,"ballsBowled":0,"economy":null,"bowlingAvg":null,"keeperDismissals":0,"peakSeason":"Not verified","statsVerified":false},
+  "Josh Hazlewood": {"matches":45,"runs":48,"ballsFaced":53,"dismissals":7,"highScore":11,"battingAvg":6.86,"strikeRate":90.57,"wickets":55,"runsConceded":1578,"ballsBowled":1046,"economy":9.05,"bowlingAvg":28.69,"keeperDismissals":0,"peakSeason":"2023: 22 Wkts","statsVerified":true},
   "Pat Cummins": {"matches":80,"runs":642,"ballsFaced":421,"dismissals":33,"highScore":66,"battingAvg":19.45,"strikeRate":152.49,"wickets":87,"runsConceded":2680,"ballsBowled":1809,"economy":8.89,"bowlingAvg":30.8,"keeperDismissals":0,"peakSeason":"2024: 18 Wkts","statsVerified":true},
   "Mitchell Starc": {"matches":58,"runs":111,"ballsFaced":121,"dismissals":12,"highScore":29,"battingAvg":9.25,"strikeRate":91.74,"wickets":76,"runsConceded":1761,"ballsBowled":1196,"economy":8.83,"bowlingAvg":23.17,"keeperDismissals":0,"peakSeason":"2015: 20 Wkts","statsVerified":true},
   "Shaun Tait": {"matches":21,"runs":23,"ballsFaced":26,"dismissals":3,"highScore":11,"battingAvg":7.67,"strikeRate":88.46,"wickets":23,"runsConceded":640,"ballsBowled":473,"economy":8.12,"bowlingAvg":27.83,"keeperDismissals":0,"peakSeason":"2009/10: 10 Wkts","statsVerified":true},
@@ -363,6 +379,8 @@ const careerRecords = {
   "Deepak Chahar": {"matches":103,"runs":142,"ballsFaced":103,"dismissals":10,"highScore":39,"battingAvg":14.2,"strikeRate":137.86,"wickets":96,"runsConceded":2862,"ballsBowled":2068,"economy":8.3,"bowlingAvg":29.81,"keeperDismissals":0,"peakSeason":"2019: 22 Wkts","statsVerified":true},
   "Lockie Ferguson": {"matches":52,"runs":72,"ballsFaced":47,"dismissals":3,"highScore":24,"battingAvg":24.0,"strikeRate":153.19,"wickets":54,"runsConceded":1673,"ballsBowled":1092,"economy":9.19,"bowlingAvg":30.98,"keeperDismissals":0,"peakSeason":"2021: 13 Wkts","statsVerified":true},
   "Jofra Archer": {"matches":68,"runs":326,"ballsFaced":225,"dismissals":25,"highScore":32,"battingAvg":13.04,"strikeRate":144.89,"wickets":84,"runsConceded":2161,"ballsBowled":1578,"economy":8.22,"bowlingAvg":25.73,"keeperDismissals":0,"peakSeason":"2026: 25 Wkts","statsVerified":true},
+  "Ravi Bishnoi": {"matches":81,"runs":30,"ballsFaced":45,"dismissals":5,"highScore":10,"battingAvg":6.0,"strikeRate":66.67,"wickets":72,"runsConceded":2297,"ballsBowled":1778,"economy":7.75,"bowlingAvg":31.9,"keeperDismissals":0,"peakSeason":"2022: 13 Wkts","statsVerified":true},
+  "Wanindu Hasaranga": {"matches":29,"runs":132,"ballsFaced":91,"dismissals":10,"highScore":40,"battingAvg":13.2,"strikeRate":145.05,"wickets":35,"runsConceded":1004,"ballsBowled":643,"economy":9.37,"bowlingAvg":28.69,"keeperDismissals":0,"peakSeason":"2022: 26 Wkts","statsVerified":true},
   "Anrich Nortje": {"matches":49,"runs":49,"ballsFaced":50,"dismissals":7,"highScore":23,"battingAvg":7.0,"strikeRate":98.0,"wickets":61,"runsConceded":1696,"ballsBowled":1120,"economy":9.09,"bowlingAvg":27.8,"keeperDismissals":0,"peakSeason":"2020/21: 22 Wkts","statsVerified":true},
   "Morne Morkel": {"matches":70,"runs":126,"ballsFaced":90,"dismissals":11,"highScore":23,"battingAvg":11.45,"strikeRate":140.0,"wickets":77,"runsConceded":2089,"ballsBowled":1629,"economy":7.69,"bowlingAvg":27.13,"keeperDismissals":0,"peakSeason":"2012: 25 Wkts","statsVerified":true},
   "Mitchell Johnson": {"matches":54,"runs":167,"ballsFaced":164,"dismissals":13,"highScore":16,"battingAvg":12.85,"strikeRate":101.83,"wickets":62,"runsConceded":1708,"ballsBowled":1235,"economy":8.3,"bowlingAvg":27.55,"keeperDismissals":0,"peakSeason":"2013: 24 Wkts","statsVerified":true},
@@ -515,9 +533,15 @@ function makePlayer(name, role, index) {
   const playerRole = roleOverrides.get(name) || role
   const id = playerIdOverrides.get(name) || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
   const overseas = overseasNames.has(name)
-  const rating = ratingOverrides.get(name) || 76 + ((index * 7 + name.length * 2) % 6)
+  const careerRecord = careerRecords[name]
+  const hasIplRecord = Boolean(careerRecord
+    && careerRecord.matches > 0
+    && (careerRecord.runs > 0 || careerRecord.wickets > 0))
+  let rating = ratingOverrides.get(name) || 76 + ((index * 7 + name.length * 2) % 6)
+  const isReserve = !hasIplRecord
+  if (isReserve) rating = Math.min(rating, 78)
   const basePrice = [0.5, 0.75, 1, 1.25, 1.5, 2][(index * 3 + name.length) % 6]
-  const career = careerRecords[name] || {
+  const career = careerRecord || {
     matches: 0,
     runs: 0,
     battingAvg: null,
@@ -551,6 +575,7 @@ function makePlayer(name, role, index) {
     statsVerified: career.statsVerified,
     basePrice,
     rating,
+    isReserve,
   }
 }
 

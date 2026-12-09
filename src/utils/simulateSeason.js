@@ -542,9 +542,9 @@ export function simulateSeason(room, leaderboard = getLeaderboard(room)) {
   const standings = []
   while (rankedStandings.length) {
     const leadingScore = rankedStandings[0].finalTeamScore
-    const closeScores = rankedStandings.filter((team) => leadingScore - team.finalTeamScore <= 0.5)
+    const closeScores = rankedStandings.filter((team) => Math.abs(leadingScore - team.finalTeamScore) < 0.001)
     closeScores.sort((a, b) => {
-      for (let index = 0; index < Math.max(a.marqueeRatings.length, b.marqueeRatings.length, 2); index += 1) {
+      for (let index = 0; index < 2; index += 1) {
         const difference = Number(b.marqueeRatings[index] || 0) - Number(a.marqueeRatings[index] || 0)
         if (difference) return difference
       }
