@@ -1,18 +1,22 @@
-# IPL Mega Auction
+# GavelXI — Live Multiplayer IPL Mega Auction
 
-A real-time multiplayer IPL franchise and player auction built with React, Vite, Tailwind CSS v4, and Firebase Realtime Database.
+A real-time multiplayer IPL franchise and player auction web app built with **React**, **Vite**, **Tailwind CSS v4**, and **Firebase Realtime Database**, deployed on **Vercel** at [`gavelxi.vercel.app`](https://gavelxi.vercel.app).
 
-## Run locally
+## Features
+
+- **10 Active IPL Franchises:** Fair, zero-bias franchise draft across CSK, MI, RCB, KKR, SRH, DC, RR, PBKS, GT, and LSG—every team starts at `0` points.
+- **Franchise-Linked Right-To-Match (RTM):** Each manager gets **1 RTM card** to reclaim a player belonging to their franchise after the hammer drops, complete with a 1-tap counter-raise window for the winning bidder.
+- **Star-First Balanced Mega Pool:** Automatically scales to room size (`2–10` managers) and squad size (`4, 5, 7, 11, 15, or 18` players), prioritizing famous current IPL stars and legends first while maintaining balanced role ratios across Batters, Bowlers, All-Rounders, and Wicketkeepers.
+- **Skill-Based 100-Point Leaderboard:**
+  - **70 pts — Squad Quality:** Average player rating of the manager's best valid Playing XI (max 4 overseas).
+  - **25 pts — Squad Balance:** Evaluates multi-role squad depth across batters, bowlers, all-rounders, and wicketkeepers.
+  - **5 pts — Auction Efficiency:** Rewards building a complete, high-rated squad while conserving purse.
+  - **Exact-Tie Tiebreaker:** Exact point ties are decided by the highest-rated marquee player in the squad.
+- **Real-Time Sync & Race-Condition Protection:** Uses Firebase `runTransaction` for atomic bidding/RTM claims and server-synced timestamps (`bidEndsAt`) so timers stay synchronized across mobile devices.
+
+## Run Locally
 
 ```sh
 npm install
 npm run dev
-```
 
-The Firebase Realtime Database configuration is in `src/firebase.js`. Configure database security rules for your deployment before sharing the app publicly. Rooms are stored under `ipl-mega-auction/rooms/{CODE}`.
-
-## Play
-
-Create a room, copy its invite link, and have 2–10 managers join. The host chooses the purse, squad size, and bid timer before starting. Each item’s absolute `bidEndsAt` is stored in Firebase; clients derive the countdown from that timestamp. Bids and auction advancement use Realtime Database transactions to keep room state consistent when managers act at the same time.
-
-The local player catalog and franchise list live in `src/data/iplPlayers.js` and `src/data/iplTeams.js`. Auction player records are local estimates assembled for gameplay, not an official statistical dataset.
