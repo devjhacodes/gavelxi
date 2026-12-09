@@ -267,7 +267,66 @@ const rtmTeamByPlayer = new Map(
   ['Jayant Yadav', 'GT'], ['Shreyas Gopal', 'RR'], ['Shahbaz Ahmed', 'RCB'],
   ['VVS Laxman', null],
 ].forEach(([name, team]) => rtmTeamByPlayer.set(name, team))
-rtmTeamByPlayer.delete('Herschelle Gibbs')
+rtmTeamByPlayer.set('Herschelle Gibbs', 'SRH')
+
+// Current affiliations follow the published IPL 2026 squads; historical players retain their best-known franchise.
+// Source: https://wisden.com/series/ipl-2026/cricket-news/ipl-2026-squads-complete-team-lists-after-the-indian-premier-league-mini-auction
+const current2026TeamByPlayer = {
+  CSK: [
+    'MS Dhoni', 'Sanju Samson', 'Ruturaj Gaikwad', 'Shivam Dube', 'Urvil Patel', 'Noor Ahmad',
+    'Khaleel Ahmed', 'Sarfaraz Khan',
+  ],
+  DC: [
+    'Abhishek Porel', 'Kuldeep Yadav', 'Axar Patel', 'Karun Nair', 'KL Rahul', 'Nitish Rana',
+    'Tristan Stubbs', 'David Miller', 'Kyle Jamieson', 'Prithvi Shaw', 'T Natarajan',
+  ],
+  GT: [
+    'Anuj Rawat', 'Glenn Phillips', 'Jos Buttler', 'Sai Sudharsan', 'Shubman Gill', 'Tom Banton',
+    'Kagiso Rabada', 'Ishant Sharma', 'Prasidh Krishna', 'Rahul Tewatia', 'Shahrukh Khan',
+    'Washington Sundar', 'Rashid Khan', 'Jason Holder',
+  ],
+  KKR: [
+    'Ajinkya Rahane', 'Angkrish Raghuvanshi', 'Manish Pandey', 'Rinku Singh', 'Varun Chakravarthy',
+    'Sunil Narine', 'Cameron Green', 'Matheesha Pathirana', 'Rachin Ravindra', 'Rahul Tripathi',
+    'Tim Seifert', 'Anukul Roy', 'Ramandeep Singh',
+  ],
+  LSG: [
+    'Aiden Markram', 'Avesh Khan', 'Ayush Badoni', 'Nicholas Pooran', 'Mitchell Marsh', 'Rishabh Pant',
+    'Shahbaz Ahmed', 'Wanindu Hasaranga', 'Mohammed Shami', 'Josh Inglis', 'Mohsin Khan', 'Anrich Nortje',
+  ],
+  MI: [
+    'Rohit Sharma', 'Ryan Rickelton', 'Hardik Pandya', 'Suryakumar Yadav', 'Tilak Varma',
+    'Mayank Markande', 'Raj Angad Bawa', 'Deepak Chahar', 'Quinton de Kock', 'Shardul Thakur',
+    'Trent Boult',
+  ],
+  PBKS: [
+    'Arshdeep Singh', 'Lockie Ferguson', 'Harpreet Brar', 'Prabhsimran Singh', 'Marco Jansen',
+    'Marcus Stoinis', 'Shashank Singh', 'Yuzvendra Chahal', 'Shreyas Iyer', 'Vishnu Vinod',
+  ],
+  RR: [
+    'Dhruv Jurel', 'Jofra Archer', 'Donovan Ferreira', 'Ravindra Jadeja', 'Riyan Parag',
+    'Vaibhav Sooryavanshi', 'Yashasvi Jaiswal', 'Tushar Deshpande', 'Sandeep Sharma', 'Sam Curran',
+    'Ravi Bishnoi',
+  ],
+  RCB: [
+    'Devdutt Padikkal', 'Jitesh Sharma', 'Bhuvneshwar Kumar', 'Krunal Pandya', 'Phil Salt',
+    'Josh Hazlewood', 'Romario Shepherd', 'Rajat Patidar', 'Virat Kohli', 'Venkatesh Iyer',
+  ],
+  SRH: [
+    'Abhishek Sharma', 'Heinrich Klaasen', 'Ishan Kishan', 'Nitish Kumar Reddy', 'Travis Head',
+    'Pat Cummins', 'Liam Livingstone', 'Harshal Patel', 'Jaydev Unadkat',
+  ],
+}
+
+Object.entries(current2026TeamByPlayer).forEach(([team, names]) => {
+  names.forEach((name) => rtmTeamByPlayer.set(name, team))
+})
+;[
+  ['Tim Seifert', 'KKR'],
+  ['Alex Carey', 'DC'],
+  ['Kusal Perera', 'RR'],
+  ['Morne van Wyk', 'KKR'],
+].forEach(([name, team]) => rtmTeamByPlayer.set(name, team))
 
 // Source: Cricsheet IPL JSON, 2008-2026 archive (CC BY 3.0): https://cricsheet.org/downloads/ipl_json.zip
 // MS Dhoni keeper dismissals: https://www.espncricinfo.com/story/ms-dhoni-s-ipl-career-in-numbers-1563094
