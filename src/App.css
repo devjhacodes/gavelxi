@@ -1,0 +1,90 @@
+.auction-stamp {
+  animation: auction-stamp-pop 2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes auction-stamp-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.55) rotate(-8deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08) rotate(2deg);
+  }
+  20%,
+  78% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+.round-transition-backdrop {
+  animation: round-transition-fade 350ms ease-out both;
+}
+
+.unsold-round-banner {
+  animation: unsold-round-glow 1100ms ease-in-out infinite alternate;
+}
+
+.results-transition-banner {
+  animation: results-transition-enter 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.round-countdown-bar {
+  animation: round-countdown 3.5s linear forwards;
+}
+
+@keyframes round-transition-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes unsold-round-glow {
+  from {
+    border-color: rgb(252 211 77 / 0.35);
+    transform: scale(0.99);
+  }
+  to {
+    border-color: rgb(252 211 77 / 0.8);
+    transform: scale(1);
+  }
+}
+
+@keyframes results-transition-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes round-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auction-stamp,
+  .round-transition-backdrop,
+  .unsold-round-banner,
+  .results-transition-banner,
+  .round-countdown-bar {
+    animation: none;
+  }
+
+  .round-countdown-bar {
+    transform: scaleX(0);
+  }
+}
