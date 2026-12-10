@@ -2,7 +2,7 @@ const groups = {
   BAT: [
     'Virat Kohli', 'Rohit Sharma', 'Suresh Raina', 'David Warner', 'Shikhar Dhawan', 'AB de Villiers', 'Chris Gayle', 'Jos Buttler', 'Shubman Gill', 'KL Rahul',
     'Faf du Plessis', 'Suryakumar Yadav', 'Ruturaj Gaikwad', 'Ajinkya Rahane', 'Gautam Gambhir', 'Robin Uthappa', 'Manish Pandey', 'Yuvraj Singh', 'Ambati Rayudu', 'Sanju Samson',
-    'Prithvi Shaw', 'Shreyas Iyer', 'Devdutt Padikkal', 'Ishan Kishan', 'Tilak Varma', 'Rinku Singh', 'Ruturaj Gaikwad', 'Mayank Agarwal', 'Murali Vijay', 'Dinesh Karthik',
+    'Prithvi Shaw', 'Shreyas Iyer', 'Devdutt Padikkal', 'Ishan Kishan', 'Tilak Varma', 'Rinku Singh', 'Mayank Agarwal', 'Murali Vijay', 'Dinesh Karthik',
     'Kevin Pietersen', 'Brendon McCullum', 'Aaron Finch', 'Quinton de Kock', 'Eoin Morgan', 'Kane Williamson', 'Steve Smith', 'Dwayne Smith', 'Yashasvi Jaiswal', 'Sai Sudharsan',
     'Nitish Rana', 'Shivam Dube', 'Rahul Tripathi', 'Shashank Singh', 'Rajat Patidar', 'Heinrich Klaasen', 'Rachin Ravindra', 'Jake Fraser-McGurk', 'Angkrish Raghuvanshi', 'Travis Head',
     'Manan Vohra', 'Karun Nair', 'Rahul Dravid', 'Herschelle Gibbs', 'Michael Hussey', 'David Miller', 'Lendl Simmons',
@@ -49,9 +49,10 @@ const groups = {
 const overseasNames = new Set([
   'David Warner', 'AB de Villiers', 'Chris Gayle', 'Jos Buttler', 'Faf du Plessis', 'Kevin Pietersen', 'Brendon McCullum', 'Aaron Finch', 'Quinton de Kock', 'Eoin Morgan',
   'Herschelle Gibbs', 'Michael Hussey', 'David Miller', 'Lendl Simmons', 'Shaun Marsh', 'Ross Taylor', 'Mahela Jayawardene', 'Hashim Amla', 'Chris Lynn',
-  'David Hussey', 'Rilee Rossouw',
-  'Kane Williamson', 'Steve Smith', 'Dwayne Smith', 'Travis Head', 'Lasith Malinga', 'Rashid Khan', 'Sunil Narine', 'Trent Boult', 'Kagiso Rabada', 'Pat Cummins',
-  'Mitchell Starc', 'Josh Hazlewood', 'Shaun Tait', 'Dale Steyn', 'Lockie Ferguson', 'Jofra Archer', 'Anrich Nortje', 'Morne Morkel', 'Mitchell Johnson', 'Andrew Tye', 'Adam Zampa',
+  'David Hussey', 'Rilee Rossouw', 'Jake Fraser-McGurk',
+  'Kane Williamson', 'Steve Smith', 'Dwayne Smith', 'Travis Head', 'Rachin Ravindra', 'Wanindu Hasaranga', 'Luke Ronchi',
+  'Noor Ahmad', 'Lasith Malinga', 'Rashid Khan', 'Sunil Narine', 'Trent Boult', 'Kagiso Rabada', 'Pat Cummins',
+  'Mitchell Starc', 'Josh Hazlewood', 'Shaun Tait', 'Dale Steyn', 'Lockie Ferguson', 'Jofra Archer', 'Anrich Nortje', 'Morne Morkel', 'Mitchell Johnson', 'Andrew Tye', 'Adam Zampa', 'Nathan Coulter-Nile',
   'Imran Tahir', 'Matheesha Pathirana', 'Fazalhaq Farooqi', 'Gerald Coetzee', 'Ish Sodhi', 'Tymal Mills', 'Brett Lee', 'Jonny Bairstow', 'Nicholas Pooran', 'Rahmanullah Gurbaz', 'Phil Salt', 'Matthew Wade',
   'Tim Seifert', 'Alex Carey', 'Kumar Sangakkara', 'Kusal Perera', 'Heinrich Klaasen', 'Tristan Stubbs', 'Glenn Phillips', 'Donovan Ferreira', 'Litton Das',
   'Ryan Rickelton', 'Mushfiqur Rahim', 'Tom Banton', 'Josh Inglis', 'Kamran Akmal', 'Andre Russell', 'Kieron Pollard', 'Shane Watson', 'Ben Stokes', 'Chris Morris', 'Glenn Maxwell',
@@ -597,7 +598,9 @@ function makePlayer(name, role, index) {
     && careerRecord.matches > 0
     && (careerRecord.runs > 0 || careerRecord.wickets > 0))
   let rating = ratingOverrides.get(name) || 76 + ((index * 7 + name.length * 2) % 6)
+  const isLegend = legendNames.has(name)
   const isReserve = !hasIplRecord
+    || (careerRecord.matches < 10 && !isLegend && rating < 80)
   if (isReserve) rating = Math.min(rating, 78)
   const basePrice = [0.5, 0.75, 1, 1.25, 1.5, 2][(index * 3 + name.length) % 6]
   const career = careerRecord || {
@@ -620,7 +623,7 @@ function makePlayer(name, role, index) {
     role: playerRole,
     rtmTeam: rtmTeamByPlayer.get(name) || null,
     isOverseas: overseas,
-    isLegend: legendNames.has(name),
+    isLegend,
     matches: career.matches,
     runs: career.runs,
     battingAvg: career.battingAvg,

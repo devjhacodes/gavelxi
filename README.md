@@ -6,7 +6,7 @@ A real-time multiplayer IPL franchise and player auction web app built with **Re
 
 - **10 Active IPL Franchises:** Fair, zero-bias franchise draft across CSK, MI, RCB, KKR, SRH, DC, RR, PBKS, GT, and LSG—every team starts at `0` points.
 - **Franchise-Linked Right-To-Match (RTM):** Each manager gets **1 RTM card** to reclaim a player belonging to their franchise after the hammer drops, complete with a 1-tap counter-raise window for the winning bidder.
-- **Star-First Balanced Mega Pool:** Automatically scales to room size (`2–10` managers) and squad size (`4, 5, 7, 11, 15, or 18` players), prioritizing famous current IPL stars and legends first while maintaining balanced role ratios across Batters, Bowlers, All-Rounders, and Wicketkeepers.
+- **Star-First Balanced Mega Pool:** Automatically scales to room size (`2–10` managers) and squad size (`4, 5, 7, or 11` players), prioritizing famous current IPL stars and legends first while maintaining balanced role ratios across Batters, Bowlers, All-Rounders, and Wicketkeepers.
 - **Skill-Based 100-Point Leaderboard:**
   - **70 pts — Squad Quality:** Average player rating of the manager's best valid Playing XI (max 4 overseas).
   - **25 pts — Squad Balance:** Evaluates multi-role squad depth across batters, bowlers, all-rounders, and wicketkeepers.

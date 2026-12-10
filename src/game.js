@@ -1,45 +1,33 @@
 import { IPL_PLAYERS, PLAYER_BY_ID } from './data/iplPlayers.js'
 import { IPL_TEAMS } from './data/iplTeams.js'
 
-export const DEFAULT_SETTINGS = { purse: 150, squadSize: 15, timerDuration: 15 }
+export const DEFAULT_SETTINGS = { purse: 150, squadSize: 11, timerDuration: 15 }
 export const ROLES = ['BAT', 'BOWL', 'WK', 'AR']
 
 const SQUAD_SIZE_RULES = {
   4: {
-    roleRatio: { BAT: 1, BOWL: 1, AR: 1, WK: 1 },
+    minRoleCount: { BAT: 1, BOWL: 1, AR: 1, WK: 1 },
     balanceTargets: [{ BAT: 1, BOWL: 1, AR: 1, WK: 1 }],
     maxOverseas: 2,
     penaltyPerSlot: 2.5,
   },
   5: {
-    roleRatio: { BAT: 2, BOWL: 2, AR: 1, WK: 1 },
+    minRoleCount: { BAT: 2, BOWL: 2, AR: 1, WK: 1 },
     balanceTargets: [{ BAT: 2, BOWL: 1, AR: 1, WK: 1 }, { BAT: 1, BOWL: 2, AR: 1, WK: 1 }],
     maxOverseas: 2,
     penaltyPerSlot: 3.5,
   },
   7: {
-    roleRatio: { BAT: 3, BOWL: 3, AR: 1, WK: 1 },
+    minRoleCount: { BAT: 3, BOWL: 3, AR: 1, WK: 1 },
     balanceTargets: [{ BAT: 3, BOWL: 2, AR: 1, WK: 1 }, { BAT: 2, BOWL: 3, AR: 1, WK: 1 }],
     maxOverseas: 3,
     penaltyPerSlot: 3,
   },
   11: {
-    roleRatio: { BAT: 4, BOWL: 4, AR: 2, WK: 1 },
+    minRoleCount: { BAT: 4, BOWL: 4, AR: 2, WK: 1 },
     balanceTargets: [{ BAT: 4, BOWL: 4, AR: 2, WK: 1 }],
     maxOverseas: 4,
     penaltyPerSlot: 2.5,
-  },
-  15: {
-    roleRatio: { BAT: 5, BOWL: 5, AR: 3, WK: 2 },
-    balanceTargets: [{ BAT: 5, BOWL: 5, AR: 3, WK: 2 }],
-    maxOverseas: 6,
-    penaltyPerSlot: 2,
-  },
-  18: {
-    roleRatio: { BAT: 6, BOWL: 6, AR: 4, WK: 2 },
-    balanceTargets: [{ BAT: 6, BOWL: 6, AR: 4, WK: 2 }],
-    maxOverseas: 7,
-    penaltyPerSlot: 1.5,
   },
 }
 
@@ -78,7 +66,8 @@ function getTimerDuration(room) {
 }
 
 function getSquadSize(room) {
-  return Number(room?.squadSize || room?.settings?.squadSize || DEFAULT_SETTINGS.squadSize)
+  const squadSize = Number(room?.squadSize || room?.settings?.squadSize || DEFAULT_SETTINGS.squadSize)
+  return SQUAD_SIZE_RULES[squadSize] ? squadSize : DEFAULT_SETTINGS.squadSize
 }
 
 export function normalizeRoomState(room) {
@@ -123,17 +112,43 @@ function shuffle(items, random) {
   return items
 }
 
-function selectTwoTierByRole(rolePlayers, count, random) {
-  const primary = rolePlayers
-    .filter((player) => !player.isReserve && player.rating >= 80)
-    .sort((a, b) => b.rating - a.rating)
-  const reserve = rolePlayers
-    .filter((player) => player.isReserve || player.rating < 80)
-    .sort((a, b) => b.rating - a.rating)
+function sortByRating(players) {
+  return players.sort((a, b) => b.rating - a.rating)
+}
 
-  const selected = primary.length >= count
-    ? primary.slice(0, count)
-    : [...primary, ...reserve.slice(0, count - primary.length)]
+function selectBalancedByRole(rolePlayers, count, indianFloor, random) {
+  const primaryIndian = sortByRating(rolePlayers.filter((player) => !player.isReserve && !player.isOverseas))
+  const primaryOverseas = sortByRating(rolePlayers.filter((player) => !player.isReserve && player.isOverseas))
+  const reserveIndian = sortByRating(rolePlayers.filter((player) => player.isReserve && !player.isOverseas))
+  const reserveOverseas = sortByRating(rolePlayers.filter((player) => player.isReserve && player.isOverseas))
+  const primary = sortByRating([...primaryIndian, ...primaryOverseas])
+  const reserves = sortByRating([...reserveIndian, ...reserveOverseas])
+  const selected = []
+  const selectedIds = new Set()
+  const take = (pool, needed) => {
+    for (const player of pool) {
+      if (needed <= 0) break
+      if (selectedIds.has(player.id)) continue
+      selected.push(player)
+      selectedIds.add(player.id)
+      needed -= 1
+    }
+    return needed
+  }
+  const selectedCount = (isOverseas) => selected.filter((player) => player.isOverseas === isOverseas).length
+  const indianTarget = Math.max(indianFloor, Math.round(count * 0.65))
+  const overseasTarget = count - indianTarget
+
+  const indianFloorRemaining = take(primaryIndian, indianFloor)
+  if (indianFloorRemaining && take(reserveIndian, indianFloorRemaining)) {
+    throw new Error('The player catalog cannot fill the requested Indian role floor.')
+  }
+  take(primaryIndian, Math.max(0, indianTarget - selectedCount(false)))
+  take(primaryOverseas, Math.max(0, overseasTarget - selectedCount(true)))
+  take(primary, count - selected.length)
+  take(reserveIndian, Math.max(0, indianTarget - selectedCount(false)))
+  take(reserveOverseas, Math.max(0, overseasTarget - selectedCount(true)))
+  take(reserves, count - selected.length)
 
   const tiers = [
     shuffle(selected.filter((player) => player.rating >= 91), random),
@@ -154,14 +169,19 @@ export function getPlayerPool(memberCount, squadSize, random = Math.random) {
   const selected = []
 
   for (const role of ROLES) {
-    const roleCount = rules.roleRatio[role] * multiplier
+    const roleCount = rules.minRoleCount[role] * multiplier
     const rolePlayers = players.filter((player) => player.role === role)
     if (rolePlayers.length < roleCount) {
       throw new Error(`The player catalog cannot fill the requested ${role} pool.`)
     }
-    selected.push(...selectTwoTierByRole(rolePlayers, roleCount, random))
+    selected.push(...selectBalancedByRole(
+      rolePlayers,
+      roleCount,
+      memberCount * rules.minRoleCount[role],
+      random,
+    ))
   }
-  const expectedPoolSize = ROLES.reduce((total, role) => total + rules.roleRatio[role], 0) * multiplier
+  const expectedPoolSize = ROLES.reduce((total, role) => total + rules.minRoleCount[role], 0) * multiplier
   if (selected.length !== expectedPoolSize) {
     throw new Error('The player catalog cannot fill the requested proportional auction pool.')
   }

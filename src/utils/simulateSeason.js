@@ -445,7 +445,7 @@ function makeImpactAwards(players) {
 }
 
 export function simulateSeason(room, leaderboard = getLeaderboard(room)) {
-  const squadSize = Number(room?.squadSize || room?.settings?.squadSize || 15)
+  const squadSize = Number(room?.squadSize || room?.settings?.squadSize || 11)
   const teams = makeLeagueTeams(leaderboard, squadSize)
   const players = makePlayerSeasonStats(teams)
   const statsByKey = new Map(players.map((player) => [player.statsKey, player]))
